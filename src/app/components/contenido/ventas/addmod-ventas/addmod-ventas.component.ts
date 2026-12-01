@@ -239,6 +239,17 @@ export class AddModVentasComponent {
   // Adelantos ya facturados que se descuentan en la Factura final de una Nota de Empaque (F3). Salen
   // de venta.adelantos de la NE que se está facturando; con ellos la factura es por el SALDO.
   adelantosAplicados: AdelantoVenta[] = [];
+
+  // Datos de facturación de la Nota de Empaque (nov-2026): son orientativos. Al facturar desde la NE se
+  // precargan pero se pueden cambiar (a veces en la NE todavía no se sabe con qué se va a facturar).
+  // Comprobante que impone el documento relacionado (los de la NE, o Cotización por defecto para
+  // Presupuesto/Pedido). Lo consume PrepararFacturacionCliente una sola vez: sus HTTP son asíncronos
+  // y sin esto pisarían lo elegido con el comprobante que corresponde por condición de IVA.
+  private comprobanteDeRelacion?: number;
+  // En una NE con adelantos vinculados, empresa y comprobante son los del adelanto (el saldo se factura así).
+  get adelantosFuerzanDatosNota(): boolean {
+    return this.esNotaEmpaque && (this.adelantosSeleccionados?.length ?? 0) > 0;
+  }
   get aplicaAdelantos(): boolean {
     return this.tipo === 'factura'
       && this.tipoRelacionado === TIPO_RELACIONADO.NOTA_EMPAQUE
@@ -249,6 +260,14 @@ export class AddModVentasComponent {
     return this.aplicaAdelantos
       ? Math.round(this.adelantosAplicados.reduce((acc, a) => acc + (a.total ?? 0), 0) * 100) / 100
       : 0;
+  }
+  // Lo que se descuenta del comprobante final. En una Factura es todo lo adelantado (y se factura el saldo).
+  // En la Cotización de cierre (nov-2026, adelantos que cubren el total) se descuenta lo que vale la
+  // entrega, sin pasarse de lo adelantado: el total queda en $0.
+  private AdelantoAplicadoSobre(netoEntrega: number): number {
+    const adelantado = this.totalAdelantosAplicados;
+    if (adelantado <= 0 || this.ProcesoControl?.id !== ID_PROCESO.COTIZACION) return adelantado;
+    return Math.round(Math.min(adelantado, Math.max(netoEntrega, 0)) * 100) / 100;
   }
   get etiquetaAdelantosAplicados(): string {
     return EtiquetaAdelantoAplicado({ adelantos: this.adelantosAplicados } as Venta);
@@ -933,6 +952,7 @@ export class AddModVentasComponent {
     this.serviciosFactura = [];
     this.pagosFactura = [];
     this.adelantoSinProductos = false;
+    this.comprobanteDeRelacion = undefined;
     this.formAdelanto.reset();
     this.adelantosDisponibles = [];
     this.adelantosSeleccionados = [];
@@ -1358,7 +1378,7 @@ export class AddModVentasComponent {
     // Factura final de una NE con adelantos (F3): se factura el SALDO. El adelanto resta de la base
     // (IVA incluido) como un descuento separado, así Neto/IVA/Total salen del saldo y coinciden con
     // lo que se informa a ARCA. El recargo por transferencia (si hay) se calcula sobre el saldo.
-    const adelantoAplicado = this.totalAdelantosAplicados;
+    const adelantoAplicado = this.AdelantoAplicadoSobre(items - descuento);
     const base = items - descuento - adelantoAplicado;
 
     const ajusteTransferencia =
@@ -1507,6 +1527,12 @@ export class AddModVentasComponent {
   }
 
   CambioTipoComprobante(){
+    // En la Nota de Empaque el comprobante es un dato más de la nota: no cambia el proceso (seguiría
+    // siendo NE) ni aplica el resto de las reglas de facturación. Solo se recalculan los totales.
+    if (this.esNotaEmpaque) {
+      this.CalcularTotalGeneral();
+      return;
+    }
     // El adelanto sin productos solo existe en comprobantes fiscales: si se pasa a Sin
     // comprobante (Cotización) se descarta, para no dejar un importe libre sin sentido.
     if (this.adelantoSinProductos && this.TipoComprobanteControl == TIPO_COMPROBANTE.SIN_COMPROBANTE) {
@@ -1608,6 +1634,11 @@ export class AddModVentasComponent {
     esCotizacion: boolean = this.ProcesoControl?.id === ID_PROCESO.COTIZACION || this.esEntregaSinCargo
   ) 
   {
+    // Comprobante impuesto por el documento relacionado: se usa una sola vez (ver comprobanteDeRelacion).
+    const deRelacion = comprobanteExistente == null && this.comprobanteDeRelacion != null;
+    if (deRelacion) comprobanteExistente = this.comprobanteDeRelacion;
+    this.comprobanteDeRelacion = undefined;
+
     let seleccionada = this.empresas.find(e => e.id == this.formFacturacion.get('empresa')?.value);
     if(!seleccionada){
       seleccionada = this.empresas[0];
@@ -1619,7 +1650,29 @@ export class AddModVentasComponent {
       .subscribe(response => {
         this.comprobantes = response;
 
-      if (!esCotizacion) {
+      if (this.esNotaEmpaque) {
+        // Nota de Empaque (nov-2026): el comprobante lo elige el operador y arranca en Cotización. Si al
+        // cambiar empresa o cliente el elegido ya no corresponde (ej. Factura A a un consumidor final),
+        // vuelve a Cotización avisando, para que no cambie en silencio.
+        const previo = comprobanteExistente ?? this.TipoComprobanteControl;
+        const sigueValido = !!previo && (previo == TIPO_COMPROBANTE.SIN_COMPROBANTE || this.comprobantes.some(c => c.id == previo));
+        if (previo && !sigueValido)
+          this.Notificaciones.Warn('El tipo de comprobante elegido no corresponde a la empresa o al cliente: se volvió a Cotización. Revisalo.');
+        this.formFacturacion.get('tComprobante')?.setValue(sigueValido ? previo : TIPO_COMPROBANTE.SIN_COMPROBANTE);
+
+        // Igual que en el resto de los procesos no cotización: el descuento de lista se reaplica al
+        // cambiar de empresa o cliente.
+        if (!this.modificando && this.productosFactura.length > 0) {
+          this.productosFactura.forEach(element => {
+            this.AplicarDescuentoDeLista(element, this.clienteSeleccionado?.idListaPrecio);
+          });
+        }
+      } else if (!esCotizacion) {
+        // Comprobante de la nota que ya no es válido para esta empresa/cliente: se cae al que corresponde.
+        if (deRelacion && comprobanteExistente != null && !this.comprobantes.some(c => c.id == comprobanteExistente)) {
+          this.Notificaciones.Warn('El comprobante de la nota de empaque no corresponde a la empresa o al cliente actual. Revisá la nota.');
+          comprobanteExistente = undefined;
+        }
         const comprobanteFinal = comprobanteExistente
           ?? COMPROBANTE_POR_CONDICION_IVA[condIvaCliente as CondicionIva];
 
@@ -1634,7 +1687,8 @@ export class AddModVentasComponent {
         // Estas reglas derivan el comprobante a partir de empresa+condición IVA,
         // y solo tienen sentido en alta nueva. En edición, el comprobante guardado
         // (comprobanteExistente, ya aplicado arriba) no debe re-derivarse/sobrescribirse.
-        if (!this.modificando) {
+        // Con un comprobante ya definido (el de la nota controlada) no se re-deriva: se respeta tal cual.
+        if (!this.modificando && comprobanteExistente == null) {
           if (seleccionada?.abrevCondicion === CONDICION_EMPRESA.RESPONSABLE_INSCRIPTO) {
             if (condIvaCliente === CONDICION_IVA.RESPONSABLE_INSCRIPTO) {
               this.formFacturacion.get('tComprobante')?.setValue(TIPO_COMPROBANTE.FACTURA_A);
@@ -1669,6 +1723,7 @@ export class AddModVentasComponent {
       this.RecalcularPreciosSegunComprobante();
       this.CalcularTotalGeneral();
       this.SincronizarBloqueoDescuentoGeneral();
+      this.EvaluarCierreConCotizacion();
     });
   }
   //#endregion
@@ -2038,12 +2093,99 @@ export class AddModVentasComponent {
     if (adelanto.tipoFactura != null) this.formFacturacion.get('tComprobante')?.setValue(adelanto.tipoFactura);
   }
 
+  // Nota de Empaque: empresa y tipo de comprobante obligatorios (la NE es el control previo a facturar).
+  // Con adelantos vinculados tienen que ser los del adelanto; el backend lo exige igual.
+  private ValidarDatosFacturacionNota(): boolean {
+    const empresa = this.formFacturacion.get('empresa')?.value;
+    const comprobante = this.formFacturacion.get('tComprobante')?.value;
+    if (!empresa) {
+      this.Notificaciones.Warn('Elegí la empresa con la que se va a facturar.');
+      return false;
+    }
+    if (comprobante === null || comprobante === undefined || comprobante === '') {
+      this.Notificaciones.Warn('Elegí el tipo de comprobante con el que se va a facturar.');
+      return false;
+    }
+    const adelanto = this.adelantosSeleccionados?.[0];
+    if (adelanto && (empresa != adelanto.idEmpresa || comprobante != adelanto.tipoFactura)) {
+      this.Notificaciones.Warn(`La nota tiene adelantos vinculados: tiene que ser de la misma empresa y el mismo comprobante que el adelanto (${adelanto.empresa ?? ''} - ${this.EtiquetaAdelanto(adelanto)}).`);
+      return false;
+    }
+    return true;
+  }
+
+  // Al tildar adelantos en la NE, empresa y comprobante pasan a ser los del adelanto.
+  AlCambiarAdelantosNE(seleccion: AdelantoVenta[]): void {
+    const adelanto = seleccion?.[0];
+    if (!adelanto || !this.esNotaEmpaque) return;
+    const empresa = this.formFacturacion.get('empresa');
+    if (adelanto.idEmpresa != null && empresa?.value != adelanto.idEmpresa) {
+      // Cambia la empresa: los comprobantes se recargan (HTTP) y recién ahí se aplica el del adelanto.
+      this.comprobanteDeRelacion = adelanto.tipoFactura;
+      empresa?.setValue(adelanto.idEmpresa);
+      this.CambioEmpresa();
+    } else if (adelanto.tipoFactura != null && this.formFacturacion.get('tComprobante')?.value != adelanto.tipoFactura) {
+      this.formFacturacion.get('tComprobante')?.setValue(adelanto.tipoFactura);
+    }
+    this.CalcularTotalGeneral();
+  }
+
+  // Al facturar desde un documento relacionado (nov-2026): una NE con datos de facturación los precarga
+  // (empresa, comprobante) y se pueden cambiar; Presupuesto, Pedido o NE vieja sin datos arrancan en Cotización.
+  // Una NE con adelantos ya se resuelve con ForzarEmpresaYComprobanteDeAdelantos.
+  private AplicarDatosFacturacionRelacion(venta: Venta): void {
+    if (this.adelantosAplicados.length > 0) return;
+
+    const esNota = venta.idProceso === ID_PROCESO.NOTA_EMPAQUE;
+    const tieneDatos = esNota && !!venta.idEmpresa && !!venta.idTipoComprobante;
+    const idComprobante = tieneDatos ? venta.idTipoComprobante! : TIPO_COMPROBANTE.SIN_COMPROBANTE;
+
+    const proceso = this.procesos.find(p => p.id === (idComprobante === TIPO_COMPROBANTE.SIN_COMPROBANTE ? ID_PROCESO.COTIZACION : ID_PROCESO.FACTURA));
+    if (proceso) this.formGenerales.get('proceso')?.setValue(proceso);
+    if (tieneDatos) this.formFacturacion.get('empresa')?.setValue(venta.idEmpresa);
+
+    // Se recargan los comprobantes de la empresa y se aplica el impuesto por la relación.
+    this.comprobanteDeRelacion = idComprobante;
+    this.PrepararFacturacionCliente(
+      this.clienteSeleccionado?.idCondicionIva ?? CONDICION_IVA.SIN_CLIENTE,
+      undefined,
+      idComprobante === TIPO_COMPROBANTE.SIN_COMPROBANTE
+    );
+    this.ObtenerMetodosPago(this.formFacturacion.get('empresa')?.value);
+  }
+
+  // Si los adelantos de la NE cubren todo lo que se entrega no queda saldo para una Factura (ARCA no emite
+  // comprobantes por $0): el circuito se cierra con una Cotización por $0 (nov-2026). Se pasa solo a Cotización.
+  private EvaluarCierreConCotizacion(): void {
+    if (!this.aplicaAdelantos || this.ProcesoControl?.id !== ID_PROCESO.FACTURA) return;
+    if (this.productosFactura.length + this.serviciosFactura.length === 0) return;
+    if (this.totales.aPagar >= 0.01) return;
+    const proceso = this.procesos.find(p => p.id === ID_PROCESO.COTIZACION);
+    if (!proceso) return;
+    this.formGenerales.get('proceso')?.setValue(proceso);
+    this.Notificaciones.Info('Los adelantos cubren el total de la nota de empaque: se cierra con una Cotización por $0.');
+    this.PrepararFacturacionCliente(this.clienteSeleccionado?.idCondicionIva ?? CONDICION_IVA.SIN_CLIENTE, undefined, true);
+  }
+
   // Validación previa a guardar/facturar una Factura final con adelantos (F3).
   private ValidarAdelantosAplicados(): boolean {
     if (!this.aplicaAdelantos) return true;
     const adelanto = this.adelantosAplicados[0];
+    if (this.ProcesoControl.id === ID_PROCESO.COTIZACION) {
+      // Cierre con Cotización: solo si los adelantos cubren todo lo que se entrega.
+      const netoEntrega = this.totales.items - this.totales.descuento;
+      if (this.totalAdelantosAplicados + 0.01 < netoEntrega) {
+        this.Notificaciones.Warn("Los adelantos no cubren el total de la nota de empaque: se factura el saldo con Factura A/B/C.");
+        return false;
+      }
+      if (this.formFacturacion.get('empresa')?.value != adelanto.idEmpresa) {
+        this.Notificaciones.Warn(`La cotización de cierre se emite con la misma empresa que el adelanto (${adelanto.empresa ?? ''}).`);
+        return false;
+      }
+      return true;
+    }
     if (this.ProcesoControl.id !== ID_PROCESO.FACTURA) {
-      this.Notificaciones.Warn("La nota de empaque tiene adelantos facturados: solo se puede facturar con Factura A/B/C.");
+      this.Notificaciones.Warn("La nota de empaque tiene adelantos facturados: solo se puede facturar con Factura A/B/C (o cerrar con Cotización si los adelantos cubren el total).");
       return false;
     }
     if (this.formFacturacion.get('empresa')?.value != adelanto.idEmpresa || this.formFacturacion.get('tComprobante')?.value != adelanto.tipoFactura) {
@@ -2061,14 +2203,15 @@ export class AddModVentasComponent {
         // Una NE con adelantos solo se factura con Factura A/B/C por el saldo (Cotización y Entrega sin
         // cargo no cobran el adelanto, el backend también lo bloquea).
         const nePendienteDeAdelantos = venta.idProceso == ID_PROCESO.NOTA_EMPAQUE && (venta.adelantos?.length ?? 0) > 0;
-        if (nePendienteDeAdelantos && this.ProcesoControl.id !== ID_PROCESO.FACTURA) {
+        if (nePendienteDeAdelantos && this.ProcesoControl.id !== ID_PROCESO.FACTURA && this.ProcesoControl.id !== ID_PROCESO.COTIZACION) {
           this.nroRelacionado = 0;
           this.tipoRelacionado = "";
-          this.Notificaciones.Warn(`La nota de empaque Nro ${venta.nroProceso} tiene adelantos facturados: solo se puede facturar con Factura A/B/C. Cambiá el proceso a Factura o desvinculá los adelantos en la nota.`);
+          this.Notificaciones.Warn(`La nota de empaque Nro ${venta.nroProceso} tiene adelantos facturados: solo se puede facturar con Factura A/B/C (o cerrar con Cotización si los adelantos cubren el total). Cambiá el proceso a Factura o desvinculá los adelantos en la nota.`);
           return;
         }
         this.adelantosAplicados = nePendienteDeAdelantos ? venta.adelantos! : [];
         if (this.adelantosAplicados.length > 0) this.ForzarEmpresaYComprobanteDeAdelantos();
+        this.AplicarDatosFacturacionRelacion(venta);
 
         this.venta = venta;
         this.CargarProductosDesdeVenta();
@@ -2087,6 +2230,7 @@ export class AddModVentasComponent {
         // ANTES de CalcularTotalGeneral().
         this.RecalcularPreciosSegunComprobante();
         this.CalcularTotalGeneral();
+        this.EvaluarCierreConCotizacion();
 
         if(venta.idProceso == ID_PROCESO.PEDIDO){
           // Facturar un Pedido relacionado no debe permitir cambiar el cliente: el precio
@@ -3165,6 +3309,8 @@ export class AddModVentasComponent {
       return;
     }
 
+    if (this.esNotaEmpaque && !this.ValidarDatosFacturacionNota()) return;
+
     if (this.esEntregaSinCargo && !this.ValidarEntregaSinCargo()) return;
 
     if (this.adelantoSinProductos && !this.AdelantoValido()) {
@@ -3387,7 +3533,9 @@ export class AddModVentasComponent {
     // dispara después de este método): a diferencia del mismo chequeo en
     // Guardar() post-emisión, acá todavía no se generó nada irreversible, así
     // que sí corresponde cortar el flujo.
-    if (!this.esEntregaSinCargo && !this.clienteEsCuentaCorriente) {
+    // Cotización de cierre con adelantos (nov-2026): no hay importe a cobrar, no se exigen métodos de pago.
+    const cierreSinSaldo = this.aplicaAdelantos && this.ProcesoControl?.id === ID_PROCESO.COTIZACION && this.totales.aPagar < 0.01;
+    if (!this.esEntregaSinCargo && !this.clienteEsCuentaCorriente && !cierreSinSaldo) {
       if (this.pagosFactura.length == 0) {
         this.Notificaciones.Warn("No se registraron métodos de pago.");
         return;
@@ -3565,7 +3713,7 @@ export class AddModVentasComponent {
   // Línea negativa del adelanto aplicado (Factura final de una NE, F3). tipoItem PRESUPUESTO (sin
   // stock) y descripción fija: así se la reconoce al reabrir, imprimir y validar en el backend.
   private ArmarItemAdelantoAplicado(): ProductosFactura {
-    const monto = -this.totalAdelantosAplicados;
+    const monto = -this.totales.adelantoAplicado;
     return new ProductosFactura({
       idProducto: null,
       tipoItem: TIPO_ITEM.PRESUPUESTO,
@@ -3662,9 +3810,19 @@ export class AddModVentasComponent {
       this.venta.tipoComprobante = this.comprobantes.find(c => c.id == this.formFacturacion.get('tComprobante')?.value)?.descripcion;
 
       this.venta.estado = ESTADO_VENTA.PENDIENTE;
-      if(this.pagoCompleto == false && !this.esEntregaSinCargo){
+      // Sin importe a cobrar (Cotización de cierre con adelantos, total $0) no hay deuda: no es impaga.
+      if(this.pagoCompleto == false && !this.esEntregaSinCargo && this.totales.aPagar >= 0.01){
         this.venta.impaga = 1;
       }
+    }
+
+    if (this.esNotaEmpaque) {
+      // Datos con los que se va a facturar (nov-2026): se controlan e imprimen antes de aprobar la nota.
+      this.venta.idEmpresa = this.formFacturacion.get('empresa')?.value;
+      this.venta.idTipoComprobante = this.formFacturacion.get('tComprobante')?.value;
+      this.venta.empresa = this.empresas.find(e => e.id == this.venta.idEmpresa)?.razonSocial;
+      this.venta.tipoComprobante = this.comprobantes.find(c => c.id == this.venta.idTipoComprobante)?.descripcion
+        ?? (this.venta.idTipoComprobante == TIPO_COMPROBANTE.SIN_COMPROBANTE ? 'COTIZACION' : undefined);
     }
 
     this.venta.total = this.totales.aPagar;
@@ -3684,7 +3842,7 @@ export class AddModVentasComponent {
     }
     // Factura final de una NE con adelantos (F3): línea NEGATIVA derivada (misma idea que el recargo,
     // se reconstruye en cada armado). Mantiene total == suma de líneas; se muestra como fila del resumen.
-    if (this.aplicaAdelantos && this.totalAdelantosAplicados > 0) {
+    if (this.aplicaAdelantos && this.totales.adelantoAplicado > 0) {
       this.venta.productos.push(this.ArmarItemAdelantoAplicado());
     }
     this.venta.servicios = this.serviciosFactura;

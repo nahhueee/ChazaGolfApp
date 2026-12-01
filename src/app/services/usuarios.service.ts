@@ -88,6 +88,11 @@ export class UsuariosService {
     return this.apiService.get('usuarios/selector')
   }
 
+  // Usuarios que pueden figurar como aprobadores de una NE (sin "admin"; ver AprobadoresSelector).
+  SelectorAprobadores(): Observable<any> {
+    return this.apiService.get('usuarios/selector-aprobadores')
+  }
+
   SelectorCargos(): Observable<any> {
     return this.apiService.get('usuarios/selector-cargos')
   }

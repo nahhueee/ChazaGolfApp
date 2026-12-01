@@ -270,6 +270,7 @@ export class DocumentoComercialService {
       // - Pedido/Nota de Empaque: Observaciones + Fecha de Entrega. Sin Condiciones de
       //   Venta (ya no es una cotización, el pedido está en curso).
       const esPresupuesto = venta.idProceso === ID_PROCESO.PRESUPUESTO;
+      const esNotaEmpaque = venta.idProceso === ID_PROCESO.NOTA_EMPAQUE;
       // IVA informativo sobre el total ya neto de descuento, redondeado a centavos.
       const ivaPresupuesto = Math.round((comprobante.totalFinal ?? 0) * ALICUOTA_IVA_PRESUPUESTO) / 100;
 
@@ -327,10 +328,11 @@ export class DocumentoComercialService {
             style: 'tableStyle'
           },
 
-          //Datos del cliente
+          //Datos del cliente (en la Nota de Empaque, al lado van los datos de facturación para controlarlos antes
+          //de aprobar - nov-2026 - sin gastar alto de hoja)
           {
             table: {
-              widths: ['*'],
+              widths: esNotaEmpaque ? ['58%', '42%'] : ['*'],
               body: [
                 [
                   {
@@ -342,12 +344,25 @@ export class DocumentoComercialService {
                       { text: [{ text: 'CUIL/CUIT: ', bold: true }, { text: cliente?.documento?.toString() || '-' }], style: 'simple' },
                     ]
                   },
+                  ...(esNotaEmpaque ? [{
+                    stack: [
+                      { text: 'DATOS DE FACTURACIÓN', bold: true, fontSize: 9, margin: [8, 5, 0, 4] },
+                      { text: [{ text: 'Empresa: ', bold: true }, { text: (venta.empresa || '-').toUpperCase() }], style: 'simple' },
+                      { text: [{ text: 'Comprobante: ', bold: true }, { text: (venta.tipoComprobante || '-').toUpperCase() }], style: 'simple' },
+                      { text: [{ text: 'Punto de Venta: ', bold: true }, { text: venta.punto || '-' }], style: 'simple' },
+                      venta.usuarioAprobacion ? { text: [
+                          { text: 'Aprobada por: ', bold: true }, { text: venta.usuarioAprobacion },
+                          { text: venta.fechaAprobacion ? ' el ' + new Date(venta.fechaAprobacion).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '' },
+                        ], style: 'simple' } : [],
+                    ]
+                  }] : []),
                 ]
               ]
             },
             layout: {
-              fillColor: function (rowIndex) {
-                return rowIndex === 0 ? '#eeeeee' : null;
+              // El gris es solo del bloque del cliente; los datos de facturación van sobre blanco.
+              fillColor: function (rowIndex, node, columnIndex) {
+                return rowIndex === 0 && columnIndex === 0 ? '#eeeeee' : null;
               },
               hLineWidth: function () { return 0.5; },
               vLineWidth: function () { return 0.5; },

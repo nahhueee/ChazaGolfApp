@@ -15,6 +15,7 @@ import { FiltroVenta } from '../../../../models/filtros/FiltroVenta';
 import { VistaPreviaComponent } from '../vista-previa/vista-previa.component';
 import { FORMS_IMPORTS } from '../../../../imports/forms.import';
 import { ProcesoVenta } from '../../../../models/ProcesoVenta';
+import { UsuariosService } from '../../../../services/usuarios.service';
 import { MiscService } from '../../../../services/misc.service';
 import { FormControl, FormGroup } from '@angular/forms';
 import { DatePicker } from 'primeng/datepicker';
@@ -103,6 +104,13 @@ export class ListadoVentasComponent implements OnDestroy {
   ventaBaja: number = 0;
   motivoBaja: string = '';
 
+  // Aprobar NE: diálogo con el selector de quién aprueba.
+  aprobarVisible: boolean = false;
+  aprobando: boolean = false;
+  ventaAprobar?: Venta;
+  idAprobador: number | null = null;
+  aprobadores: { id: number, usuario: string, nombre: string }[] = [];
+
   filtros:FormGroup;
   clientes:Cliente[]=[];
   clientesFiltrados:Cliente[]=[];
@@ -137,7 +145,8 @@ export class ListadoVentasComponent implements OnDestroy {
     private confirmationService: ConfirmationService,
     private Notificaciones: NotificacionesService,
     private filesService:FilesService,
-    private pendientesService:NotasEmpaquePendientesService
+    private pendientesService:NotasEmpaquePendientesService,
+    private usuariosService:UsuariosService
   ){
     this.filtros = new FormGroup({
       proceso: new FormControl(),
@@ -506,33 +515,31 @@ export class ListadoVentasComponent implements OnDestroy {
     this.router.navigate(['/ventas/administrar/0'], { queryParams: { tipo: 'pre', pedido: venta.id } });
   }
 
-  Aprobar(venta:Venta){
-    this.confirmationService.confirm({
-        key: 'cerrarDialog',
-        message: '¿Estas seguro de pasar a estado APROBADA la nota de empaque Nro ' + venta.nroProceso + "?",
-        header: 'Confirmación',
-        closable: true,
-        closeOnEscape: true,
-        icon: 'pi pi-exclamation-triangle',
-        rejectButtonProps: {
-            label: 'Cancelar',
-            severity: 'secondary',
-            outlined: true,
+  // Aprobar (nov-2026): se elige quién aprueba. En la fábrica las máquinas se comparten (cada una
+  // queda logueada con su usuario pero la usa cualquiera), así que el aprobador no sale de la
+  // sesión. Sin preselección a propósito: tiene que elegirlo cada vez.
+  AbrirAprobar(venta:Venta){
+    this.ventaAprobar = venta;
+    this.idAprobador = null;
+    this.aprobarVisible = true;
+    this.usuariosService.SelectorAprobadores().subscribe(response => this.aprobadores = response ?? []);
+  }
+
+  ConfirmarAprobar(){
+    if (!this.ventaAprobar?.id || this.idAprobador == null) return;
+    this.aprobando = true;
+    this.ventasService.AprobarVenta(this.ventaAprobar.id, this.idAprobador)
+      .subscribe({
+        next: (response) => {
+          this.aprobando = false;
+          if(response=='OK'){
+            this.Notificaciones.Success("Nota de empaque aprobada correctamente.");
+            this.aprobarVisible = false;
+            this.pendientesService.Actualizar();
+            this.Buscar();
+          }
         },
-        acceptButtonProps: {
-            label: 'Aceptar',
-        },
-        accept: () => {
-          this.ventasService.AprobarVenta(venta.id!)
-          .subscribe(response => {
-            if(response=='OK'){
-              this.Notificaciones.Success("Nota de empaque aprobada correctamente.");
-              this.pendientesService.Actualizar();
-              this.Buscar();
-            }
-          });
-        },
-        reject: () => {},
+        error: () => { this.aprobando = false; }
       });
   }
 

@@ -752,7 +752,7 @@
             <h3>Adelantos facturados</h3>
 
             <p-table [value]="adelantosDisponibles" [(selection)]="adelantosSeleccionados" dataKey="idFactura"
-                     (selectionChange)="RecalcularResumenAdelantos()" [tableStyle]="{'min-width': '40rem'}">
+                     (selectionChange)="RecalcularResumenAdelantos(); AlCambiarAdelantosNE($event)" [tableStyle]="{'min-width': '40rem'}">
                 <ng-template pTemplate="header">
                     <tr>
                         <th style="width: 3rem"></th>
@@ -862,6 +862,21 @@
                          "código promocional" (eso solo aplica al facturar). El tipo
                          descuento queda fijo en "normal" (ver AplicarValoresDefaultNuevaVenta/
                          puntos de relación en el .ts) sin selector acá. -->
+                    @if(esNotaEmpaque){
+                        <!-- Nota de Empaque (nov-2026): datos con los que se va a facturar. Se controlan acá y en
+                             la impresión antes de aprobar la nota. Con adelantos vinculados son los del adelanto. -->
+                        <div class="horizontal">
+                            <p-floatlabel variant="in">
+                                <p-select [options]="empresas" formControlName="empresa" optionValue="id" optionLabel="razonSocial" [disabled]="adelantosFuerzanDatosNota" (onChange)="CambioEmpresa()" />
+                                <label>Empresa *</label>
+                            </p-floatlabel>
+
+                            <p-floatlabel variant="in">
+                                <p-select [options]="comprobantes" formControlName="tComprobante" optionValue="id" optionLabel="descripcion" [disabled]="adelantosFuerzanDatosNota" (onChange)="CambioTipoComprobante()" />
+                                <label>Tipo Comprobante *</label>
+                            </p-floatlabel>
+                        </div>
+                    }
                     <div class="horizontal">
                         <p-inputgroup>
                             <p-floatlabel variant="in">

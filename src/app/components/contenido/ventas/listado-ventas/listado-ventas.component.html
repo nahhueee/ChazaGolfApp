@@ -217,7 +217,7 @@
                         <div class="acciones">
                             @if(tipo != "factura"){
                                 @if(venta.idProceso == 7 && venta.estado == "Pendiente"){
-                                    <p-button label="Aprobar" icon="pi pi-check" severity="primary" size="small" [outlined]="true" (onClick)="Aprobar(venta)" pTooltip="Aprobar nota de empaque" tooltipPosition="bottom"/>
+                                    <p-button label="Aprobar" icon="pi pi-check" severity="primary" size="small" [outlined]="true" (onClick)="AbrirAprobar(venta)" pTooltip="Aprobar nota de empaque" tooltipPosition="bottom"/>
                                 }
                                 @if(venta.idProceso == 7 && venta.estado == "Aprobada"){
                                     <p-button label="Facturar" icon="pi pi-receipt" severity="success" size="small" [outlined]="true" (onClick)="Facturar(venta)" pTooltip="Facturar nota de empaque" tooltipPosition="bottom"/>
@@ -240,6 +240,28 @@
 <app-notas-venta [visible]="notasVisible" (cerrar)="Actualizar($event)" [venta]="ventaSeleccionada" [tipo]="tipoNota" [tipoNotaPreseleccionada]="tipoNotaCreditoElegida"></app-notas-venta>
 <app-nota-credito-x [visible]="notaCreditoXVisible" (cerrar)="ActualizarNotaCreditoX($event)"></app-nota-credito-x>
 <app-nota-debito-x [visible]="notaDebitoXVisible" (cerrar)="ActualizarNotaDebitoX($event)"></app-nota-debito-x>
+
+<p-dialog
+    header="Aprobar nota de empaque"
+    [(visible)]="aprobarVisible"
+    [modal]="true"
+    [style]="{width: '420px'}"
+    [closable]="true"
+    [dismissableMask]="true"
+>
+    <p>
+        Se va a pasar a APROBADA la nota de empaque Nro {{ventaAprobar?.nroProceso}}. Elegí quién la está aprobando.
+    </p>
+    <br>
+    <p-floatlabel variant="in">
+        <p-select [options]="aprobadores" [(ngModel)]="idAprobador" optionValue="id" optionLabel="nombre" [filter]="true" filterBy="nombre,usuario" appendTo="body" [style]="{width: '100%'}" />
+        <label>Usuario que aprueba (obligatorio)</label>
+    </p-floatlabel>
+    <div style="margin-top: 1rem; display: flex; justify-content: flex-end; gap: .5rem;">
+        <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="aprobarVisible = false" />
+        <p-button label="Aprobar" icon="pi pi-check" [disabled]="idAprobador == null || aprobando" [loading]="aprobando" (onClick)="ConfirmarAprobar()" />
+    </div>
+</p-dialog>
 
 <p-dialog
     header="Dar de baja"
