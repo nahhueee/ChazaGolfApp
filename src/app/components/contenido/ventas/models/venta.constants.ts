@@ -95,6 +95,8 @@ export const ID_PROCESO = {
   NOTA_EMPAQUE: 7,
   ENTREGA_SIN_CARGO: 8,
   DEVOLUCION_ENTREGA: 9,
+  OBSEQUIO: 10,
+  DEVOLUCION_OBSEQUIO: 11,
 } as const;
 
 export type IdProceso = ValueOf<typeof ID_PROCESO>;
@@ -127,6 +129,8 @@ export const CATEGORIAS_CON_ENTREGA_SIN_CARGO: readonly number[] = [CATEGORIA_CL
 export const TITULO_COMPROBANTE_IMPRESO: Partial<Record<IdProceso, string>> = {
   [ID_PROCESO.ENTREGA_SIN_CARGO]:  'COTIZACIÓN Z',
   [ID_PROCESO.DEVOLUCION_ENTREGA]: 'ANULACIÓN Z',
+  [ID_PROCESO.OBSEQUIO]:            'OBSEQUIO',
+  [ID_PROCESO.DEVOLUCION_OBSEQUIO]: 'DEVOLUCIÓN DE OBSEQUIO',
 };
 
 export function tituloComprobanteImpreso(idProceso?: number, descripcion?: string): string | undefined {
