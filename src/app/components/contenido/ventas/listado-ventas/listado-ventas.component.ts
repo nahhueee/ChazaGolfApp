@@ -76,6 +76,8 @@ export class ListadoVentasComponent implements OnDestroy {
   loading: boolean = false;
   filtroActual!: FiltroVenta;
   tipo: 'factura' | 'pre' = 'factura';
+  modoObsequio = false;
+  get tipoRuta(): string {return this.modoObsequio ? 'obsequio' : this.tipo;}
   tipoNota: 'Crédito' | 'Débito' = 'Crédito';
   // Elegido en el popover #tipoNC (ver ElegirTipoNotaCredito) - viaja como
   // Input a app-notas-venta para preseleccionar el selector Fiscal/Interna.
@@ -177,7 +179,12 @@ export class ListadoVentasComponent implements OnDestroy {
         this.ignorarProximaEmisionDeParametros = false;
         return;
       }
-      this.tipo = params['tipo'] ?? 'factura';
+      // Obsequio (dic-2026): la ruta usa tipo=obsequio, pero el listado se comporta como Facturación (columna de
+      // comprobante, sin acciones de pre-facturación). El tipo de ruta solo decide los procesos, el filtro del
+      // backend, las claves de filtros guardados y la ruta de alta/edición (tipoRuta).
+      const tipoRuta = params['tipo'] ?? 'factura';
+      this.modoObsequio = tipoRuta === 'obsequio';
+      this.tipo = this.modoObsequio ? 'factura' : tipoRuta;
 
       // Acceso rápido por URL (oct-2026), ej. el badge del menú: /ventas?tipo=pre&idProceso=7&estado=Pendiente
       // deja filtradas las Notas de Empaque pendientes de control. Solo aplica a Pre-Facturación.
@@ -240,7 +247,7 @@ export class ListadoVentasComponent implements OnDestroy {
   }
 
   ObtenerProcesosVenta(alCargar?: () => void){
-    this.miscService.ObtenerProcesosVenta(this.tipo)
+    this.miscService.ObtenerProcesosVenta(this.tipoRuta)
       .subscribe(response => {
         this.procesos = response;
         alCargar?.();
@@ -276,7 +283,7 @@ export class ListadoVentasComponent implements OnDestroy {
         pagina: pageIndex + 1,
         tamanioPagina: pageSize,
         busqueda: busqueda,
-        tipo: this.tipo,
+        tipo: this.tipoRuta,
         idProceso: this.filtros.value.proceso?.id ?? 0,
         nroProceso: this.NroProcesoNumerico,
         estado: this.filtros.value.estado || '',
@@ -408,7 +415,7 @@ export class ListadoVentasComponent implements OnDestroy {
   Editar(id:number){
     this.router.navigate(
       ['/ventas/administrar', id],
-      { queryParams: { tipo: this.tipo} }
+      { queryParams: { tipo: this.tipoRuta} }
     );
   }
 
@@ -727,7 +734,7 @@ export class ListadoVentasComponent implements OnDestroy {
   }
 
   private get ClaveFiltros(): string {
-    return 'listado-ventas.filtros.' + this.tipo;
+    return 'listado-ventas.filtros.' + this.tipoRuta;
   }
 
   private GuardarFiltros() {
@@ -865,13 +872,13 @@ export class ListadoVentasComponent implements OnDestroy {
 
   private PuedeEditarFila(venta: Venta): boolean {
     return !(venta.proceso === 'NOTA DE CREDITO' || venta.proceso === 'NOTA DE DEBITO'
-      || venta.idProceso == 8 || venta.idProceso == 9 || !this.PuedeEditar(venta));
+      || venta.idProceso == 8 || venta.idProceso == 9 || venta.idProceso == 10 || venta.idProceso == 11 || !this.PuedeEditar(venta));
   }
 
   private PuedeEmitirNota(venta: Venta): boolean {
     return (venta.estado == 'Finalizada' || venta.estado == 'Facturada')
       && venta.proceso != 'NOTA DE CREDITO' && venta.proceso != 'NOTA DE DEBITO'
-      && venta.idProceso != 8 && venta.idProceso != 9;
+      && venta.idProceso != 8 && venta.idProceso != 9 && venta.idProceso != 10 && venta.idProceso != 11;
   }
 
   // Imprimir queda siempre visible (es lo más usado); Editar y Dar de baja van al menú (dos clics).

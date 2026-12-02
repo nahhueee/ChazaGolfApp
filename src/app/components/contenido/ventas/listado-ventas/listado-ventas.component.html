@@ -1,13 +1,15 @@
 <p-confirmdialog key="cerrarDialog"/>
 
 <div class="contenido">
-    <app-encabezado-seccion [titulo]="tipo == 'factura' ? 'Facturación' : 'Pre-Facturación'" icono="pi pi-money-bill">
-        <p-button [label]="tipo == 'factura' ? 'Nueva Facturación' : 'Nueva Pre-Facturación'" icon="pi pi-plus" [routerLink]="['/ventas/administrar', 0]" [queryParams]="{tipo: tipo}"/>
-        @if(tipo == 'factura'){
+    <app-encabezado-seccion [titulo]="modoObsequio ? 'Obsequios' : (tipo == 'factura' ? 'Facturación' : 'Pre-Facturación')" icono="pi pi-money-bill">
+        <p-button [label]="modoObsequio ? 'Nuevo Obsequio' : (tipo == 'factura' ? 'Nueva Facturación' : 'Nueva Pre-Facturación')" icon="pi pi-plus" [routerLink]="['/ventas/administrar', 0]" [queryParams]="{tipo: tipoRuta}"/>
+        @if(tipo == 'factura' && !modoObsequio){
             <p-button label="Nota de Crédito X" icon="pi pi-replay" (onClick)="AbrirNotaCreditoX()"/>
             <p-button label="Nota de Débito X" icon="pi pi-replay" severity="danger" (onClick)="AbrirNotaDebitoX()"/>
         }
-        @if(tipo == 'factura'){
+        @if(modoObsequio){
+            <!-- Obsequios: el export propio llega con la F4 (reportes) -->
+        } @else if(tipo == 'factura'){
             <!-- Clic en "Exportar" = export de siempre; la flecha despliega las dos opciones -->
             <p-splitbutton [outlined]="true" label="Exportar" severity="primary" icon="pi pi-file-excel" [model]="opcionesExportar" (onClick)="Exportar()"/>
         } @else {
@@ -203,6 +205,10 @@
                     }
                     <td>
                         <p-tag [value]="venta.estado" [severity]="GetSeverity(venta.estado)" [pTooltip]="TooltipAuditoria(venta)" tooltipPosition="bottom" />
+                        @if(venta.idProceso == 10 || venta.idProceso == 11){
+                            <p-tag styleClass="ml-1" severity="secondary" [value]="venta.idProceso == 11 ? 'Reversión de obsequio' : 'Obsequio'"
+                            pTooltip="Obsequio: descuenta stock, no genera deuda ni toca la cuenta corriente." tooltipPosition="bottom" />
+                        }
                         @if(venta.idProceso == 8 || venta.idProceso == 9){
                             <p-tag styleClass="ml-1" severity="secondary" [value]="(venta.idProceso == 9 ? 'Devolución' : 'Sin cargo') + (venta.motivoEntrega ? ' · ' + venta.motivoEntrega : '')"
                             pTooltip="Entrega sin cargo: descuenta stock, no genera deuda ni toca la cuenta corriente." tooltipPosition="bottom" />
