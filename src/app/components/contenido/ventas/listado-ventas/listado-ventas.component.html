@@ -8,7 +8,7 @@
             <p-button label="Nota de Débito X" icon="pi pi-replay" severity="danger" (onClick)="AbrirNotaDebitoX()"/>
         }
         @if(modoObsequio){
-            <!-- Obsequios: el export propio llega con la F4 (reportes) -->
+            <p-button [outlined]="true" label="Exportar" icon="pi pi-file-excel" (onClick)="ExportarEntregasSinCargo()"/>
         } @else if(tipo == 'factura'){
             <!-- Clic en "Exportar" = export de siempre; la flecha despliega las dos opciones -->
             <p-splitbutton [outlined]="true" label="Exportar" severity="primary" icon="pi pi-file-excel" [model]="opcionesExportar" (onClick)="Exportar()"/>
@@ -60,7 +60,7 @@
             </p-floatlabel>
 
             @if(EsFiltroEntregaSinCargo){
-                <!-- Entregas sin cargo con mercadería todavía sin devolver -->
+                <!-- Entregas sin cargo u obsequios con mercadería todavía sin devolver -->
                 <div class="check-saldo">
                     <p-checkbox formControlName="conSaldoPorDevolver" [binary]="true" inputId="conSaldoPorDevolver"/>
                     <label for="conSaldoPorDevolver">Con saldo por devolver</label>

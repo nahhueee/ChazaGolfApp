@@ -376,8 +376,9 @@ export class ListadoVentasComponent implements OnDestroy {
     descarga$.subscribe(blob => this.GuardarExcel(blob, esPre ? 'PreFacturacion' : 'Ventas'));
   }
 
-  // Facturación: entregas sin cargo (ESC) y sus devoluciones, neteadas. Mismos filtros de la
-  // pantalla que Exportar (rango de fechas obligatorio + cliente); sin filtro por motivo.
+  // Facturación: entregas sin cargo (ESC) y sus devoluciones, neteadas; en modo Obsequio, obsequios y
+  // sus reversiones (F4). Mismos filtros de la pantalla que Exportar (rango de fechas obligatorio +
+  // cliente); sin filtro por motivo.
   ExportarEntregasSinCargo(){
     const fechas = this.filtros.get('fechas')?.value;
     const fechasCompletas = !!fechas && fechas.length === 2 && !!fechas[0] && !!fechas[1];
@@ -387,13 +388,13 @@ export class ListadoVentasComponent implements OnDestroy {
     }
 
     const filtro = new FiltroVenta({
-      tipo: this.tipo,
+      tipo: this.tipoRuta,
       fechas: fechas,
       cliente: this.filtros.value.cliente?.id ?? 0
     });
 
     this.filesService.DescargarEntregasSinCargoExcel(filtro)
-      .subscribe(blob => this.GuardarExcel(blob, 'EntregasSinCargo'));
+      .subscribe(blob => this.GuardarExcel(blob, this.modoObsequio ? 'Obsequios' : 'EntregasSinCargo'));
   }
 
   private GuardarExcel(blob: Blob, prefijo: string){
@@ -643,9 +644,11 @@ export class ListadoVentasComponent implements OnDestroy {
     });
   }
 
-  // true cuando el proceso elegido en los filtros es Entrega sin cargo (habilita "Con saldo por devolver").
+  // true cuando el proceso elegido en los filtros es Entrega sin cargo, o Obsequio en su pantalla
+  // (habilita "Con saldo por devolver"; el backend elige el par de procesos según `tipo`).
   get EsFiltroEntregaSinCargo(): boolean {
-    return this.tipo === 'factura' && this.filtros.value.proceso?.id === ID_PROCESO.ENTREGA_SIN_CARGO;
+    const idEmision = this.modoObsequio ? ID_PROCESO.OBSEQUIO : ID_PROCESO.ENTREGA_SIN_CARGO;
+    return this.tipo === 'factura' && this.filtros.value.proceso?.id === idEmision;
   }
 
   //#region FILTROS (nov-2026)

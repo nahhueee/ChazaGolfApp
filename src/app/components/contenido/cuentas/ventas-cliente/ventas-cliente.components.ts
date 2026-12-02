@@ -22,7 +22,7 @@ import { CuentasCorrientesService } from '../../../../services/cuentas-corriente
 import { FiltroVentasCliente } from '../../../../models/filtros/FiltroClientes';
 import { TagModule } from 'primeng/tag';
 import { CuentaCorrienteReporteService } from '../../../../services/cuenta-corriente.reporte.service';
-import { METODO_PAGO, MOTIVO_ENTREGA_SIN_CARGO } from '../../ventas/models/venta.constants';
+import { ID_PROCESO, METODO_PAGO, MOTIVO_ENTREGA_SIN_CARGO } from '../../ventas/models/venta.constants';
 import { Popover, PopoverModule } from 'primeng/popover';
 import { ComprobanteService } from '../../../../services/comprobante.service';
 import { FacturaService } from '../../../../services/factura.service';
@@ -220,6 +220,11 @@ export class VentasClienteComponent {
   LimpiarFiltrosEntregas(){
     this.filtrosEntregas.reset();
     this.BuscarEntregas();
+  }
+
+  // F4: la solapa lista Entregas sin cargo y Obsequios; el obsequio no tiene motivo.
+  EsObsequio(entrega: EntregaSinCargoCuenta): boolean {
+    return entrega.idProceso === ID_PROCESO.OBSEQUIO;
   }
 
   MotivoTexto(motivo: string | null): string {
