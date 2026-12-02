@@ -895,6 +895,11 @@ export class ListadoVentasComponent implements OnDestroy {
       items.push({ label: 'Devolver entrega', icon: 'pi pi-replay', disabled: this.TieneNotaInterna(venta),
         command: () => this.EmitirDevolucionEntrega(venta) });
     }
+    // Reversión del obsequio (dic-2026): mismo diálogo que la devolución de entrega, contra un obsequio Finalizado.
+    if (venta.idProceso == 10 && venta.estado == 'Finalizada') {
+      items.push({ label: 'Revertir obsequio', icon: 'pi pi-replay', disabled: this.TieneNotaInterna(venta),
+        command: () => this.EmitirDevolucionEntrega(venta) });
+    }
     if (this.tipo !== 'factura' && this.PuedeDarseDeBaja(venta)) {
       items.push({ separator: true });
       items.push({ label: 'Dar de baja', icon: 'pi pi-times', styleClass: 'item-baja', command: () => this.AbrirDarBaja(venta) });

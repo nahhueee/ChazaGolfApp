@@ -166,6 +166,11 @@ export class FacturaService {
           esNota = true;
           datosFactura.comprobanteRelacionado = `Entrega sin cargo Nro ${venta.nroRelacionado}`;
         }
+        // Devolución de obsequio: sin letra Z (es del Obsequio, comprobante 99 = X); asocia el obsequio que revierte.
+        if (venta.idProceso == ID_PROCESO.DEVOLUCION_OBSEQUIO) {
+          esNota = true;
+          datosFactura.comprobanteRelacionado = `Obsequio Nro ${venta.nroRelacionado}`;
+        }
       }
       
       //Obtenemos datos grabados para la facturacion

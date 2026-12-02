@@ -3,7 +3,7 @@
 <p-dialog [modal]="true" [(visible)]="visible" [style]="{ width: '90vw' }" [maximizable]="true" (onHide)="CerrarModal(false)">
     <ng-template pTemplate="header">
         <div class="header-custom">
-            <span>{{ esDevolucionEntrega ? 'Emitir Devolución de entrega' : 'Emitir Nota de ' + tipo }}</span>
+            <span>{{ esDevolucionObsequio ? 'Emitir Reversión de obsequio' : (esDevolucionEntrega ? 'Emitir Devolución de entrega' : 'Emitir Nota de ' + tipo) }}</span>
         </div>
     </ng-template>
     
@@ -11,7 +11,7 @@
         <div class="data-cliente">
             <div class="enLinea">
                 <div class="recuadro">
-                <p>{{ esDevolucionEntrega ? 'ENTREGA SIN CARGO' : venta.tipoComprobante }}</p>
+                <p>{{ esDevolucionObsequio ? 'OBSEQUIO' : (esDevolucionEntrega ? 'ENTREGA SIN CARGO' : venta.tipoComprobante) }}</p>
                 <p-divider />
                 <span>Tipo de Comprobante</span>
                 </div>
@@ -63,7 +63,7 @@
                 <div class="recuadro">
                     <p>{{venta.total! | decimalFormat}}</p>
                     <p-divider />
-                    <span>{{ esDevolucionEntrega ? 'Total Entrega' : 'Total Venta' }}</span>
+                    <span>{{ esDevolucionObsequio ? 'Total Obsequio' : (esDevolucionEntrega ? 'Total Entrega' : 'Total Venta') }}</span>
                 </div>
             </div>
         </div>
@@ -273,7 +273,7 @@
 
             <br>
             <div class="fila">
-                <span>{{ esDevolucionEntrega ? 'Total Devolución:' : 'Total Nota:' }}</span>
+                <span>{{ esDevolucionObsequio ? 'Total Reversión:' : (esDevolucionEntrega ? 'Total Devolución:' : 'Total Nota:') }}</span>
                 <span class="monto">${{totalGeneral | decimalFormat}}</span>
             </div>
         </div>
@@ -286,4 +286,4 @@
 </p-dialog>
 
 <!-- Modal Facturar -->
-<app-facturar-venta [objFacturar]="objFacturar" [venta]="nuevaVenta" [modificando]="false" [visible]="modalFacturarVisible" [titulo]="esDevolucionEntrega ? 'Confirmar devolución de entrega' : 'Facturar Nota de Crédito'" (cerrar)="Guardar($event)"/>
+<app-facturar-venta [objFacturar]="objFacturar" [venta]="nuevaVenta" [modificando]="false" [visible]="modalFacturarVisible" [titulo]="esDevolucionObsequio ? 'Confirmar reversión de obsequio' : esDevolucionEntrega ? 'Confirmar devolución de entrega' : 'Facturar Nota de Crédito'" (cerrar)="Guardar($event)"/>

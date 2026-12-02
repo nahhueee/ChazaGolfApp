@@ -173,11 +173,23 @@ export class NotasVentaComponent {
 
   // Devolución de entrega (F3): el mismo diálogo, abierto sobre una Entrega sin cargo. Emite el proceso 9
   // (comprobante 99 interno, sin ARCA, sin pagos) y el backend revalida el tope contra la ESC.
+  // Desde dic-2026 cubre también el Obsequio (proceso 10 → Devolución de obsequio, proceso 11): mismo diálogo,
+  // mismas reglas; lo que cambia son los textos y el id de proceso emitido (esDevolucionObsequio).
   get esDevolucionEntrega(): boolean {
-    return this.venta.idProceso === ID_PROCESO.ENTREGA_SIN_CARGO;
+    return this.venta.idProceso === ID_PROCESO.ENTREGA_SIN_CARGO || this.venta.idProceso === ID_PROCESO.OBSEQUIO;
+  }
+
+  get esDevolucionObsequio(): boolean {
+    return this.venta.idProceso === ID_PROCESO.OBSEQUIO;
+  }
+
+  private get idProcesoEmitido(): number {
+    if (!this.esDevolucionEntrega) return ID_PROCESO.NOTA_CREDITO;
+    return this.esDevolucionObsequio ? ID_PROCESO.DEVOLUCION_OBSEQUIO : ID_PROCESO.DEVOLUCION_ENTREGA;
   }
 
   get nombreNota(): string {
+    if (this.esDevolucionObsequio) return 'reversión de obsequio';
     return this.esDevolucionEntrega ? 'devolución de entrega' : 'nota de crédito';
   }
 
@@ -519,7 +531,7 @@ export class NotasVentaComponent {
       }
     }
 
-    this.ventasService.ObtenerProximoNroProceso(this.esDevolucionEntrega ? ID_PROCESO.DEVOLUCION_ENTREGA : ID_PROCESO.NOTA_CREDITO)
+    this.ventasService.ObtenerProximoNroProceso(this.idProcesoEmitido)
       .subscribe(response => {
         this.proximoNroProceso = response;
 
@@ -573,9 +585,9 @@ export class NotasVentaComponent {
   }
 
   private armarObjetoVenta(){
-    this.nuevaVenta.idProceso = this.esDevolucionEntrega ? ID_PROCESO.DEVOLUCION_ENTREGA : ID_PROCESO.NOTA_CREDITO;
+    this.nuevaVenta.idProceso = this.idProcesoEmitido;
     this.nuevaVenta.nroProceso = this.proximoNroProceso;
-    this.nuevaVenta.proceso = this.esDevolucionEntrega ? "Devolución de entrega" : "Nota de Crédito";
+    this.nuevaVenta.proceso = this.esDevolucionObsequio ? "Devolución de obsequio" : (this.esDevolucionEntrega ? "Devolución de entrega" : "Nota de Crédito");
     // Canal de venta interno elegido en el selector (default "Otros" - ver
     // ngOnChanges). No es el punto de venta fiscal de AFIP, ver comentario en `puntos`.
     this.nuevaVenta.idPunto = this.puntoSeleccionado?.id;
@@ -628,9 +640,10 @@ export class NotasVentaComponent {
     this.objFacturar.neto = Number(this.subTotal.toFixed(2));
     this.objFacturar.iva = Number(this.totalIva.toFixed(2));
     this.objFacturar.tipoComprobante = this.nuevaVenta.idTipoComprobante;
-    this.objFacturar.tipoFacturaDesc = this.esDevolucionEntrega ? "DEVOLUCIÓN DE ENTREGA" : "Nota de Crédito";
+    this.objFacturar.tipoFacturaDesc = this.esDevolucionObsequio ? "REVERSIÓN DE OBSEQUIO" : (this.esDevolucionEntrega ? "DEVOLUCIÓN DE ENTREGA" : "Nota de Crédito");
     // Devolución de entrega: el modal no muestra pagos (mismo flag que la ESC).
     this.objFacturar.entregaSinCargo = this.esDevolucionEntrega;
+    this.objFacturar.obsequio = this.esDevolucionObsequio;
     this.objFacturar.docNro = this.venta.cliente!.documento;
     this.objFacturar.docTipo = this.venta.cliente!.idTipoDocumento;
     this.objFacturar.docTipoDesc = this.venta.cliente!.tipoDocumento;
