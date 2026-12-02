@@ -556,6 +556,12 @@ p-inputgroup-addon{
   border-right: 1px solid var(--surface-border);
 }
 
+/* Los textos largos ("Confirmar obsequio") no deben partirse en dos líneas */
+::ng-deep .botones .p-button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 ::ng-deep .botones .p-button-outlined {
   width: 200px;
 }
@@ -812,6 +818,7 @@ p-divider {
 }
 .tag-entrega-sin-cargo {
   display: inline-block;
+  margin-bottom: 8px;
   padding: 6px 14px;
   border: 1px solid var(--p-primary-color);
   border-radius: 6px;

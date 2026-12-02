@@ -2275,7 +2275,10 @@ export class AddModVentasComponent {
         if (this.adelantosAplicados.length > 0) this.ForzarEmpresaYComprobanteDeAdelantos();
         this.AplicarDatosFacturacionRelacion(venta);
 
-        this.venta = venta;
+        // Copia superficial y no la referencia: `venta` es el ítem de la lista de Relacionados (ventasCliente) y
+        // ArmarObjetoVenta() pisa idProceso/proceso de this.venta. Sin copia, al confirmar y volver, la NE de
+        // la lista pasaba a mostrarse como "OBSEQUIO 33" / "FACTURA 33" (dic-2026).
+        this.venta = Object.assign(new Venta(), venta);
         this.CargarProductosDesdeVenta();
         this.MarcarPreciosEditados(this.productosFactura);
         this.OrdenarProductosPorLineaTalle();
