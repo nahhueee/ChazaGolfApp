@@ -30,7 +30,7 @@
                             [disabled]="modificando || (productosFactura.length > 0 && ProcesoControl.descripcion == 'PRESUPUESTO') || (ProcesoControl?.id == 7 && tipoRelacionado == 'PEDIDO')" (onChange)="SetearTitulo(); CargarAdelantosDisponibles()" />
                         } @else {
                             <!-- Entrega sin cargo (dic-2026): el proceso lo fija la pregunta de más abajo -->
-                            <span class="tag-entrega-sin-cargo">Entrega sin cargo</span>
+                            <span class="tag-entrega-sin-cargo">{{ esObsequio ? 'Obsequio' : 'Entrega sin cargo' }}</span>
                         }
                         <!-- Fecha -->
                         <p-floatlabel variant="in" class="campo-fecha">
@@ -45,7 +45,7 @@
                             <label>Punto de Venta</label>
                         </p-floatlabel>
 
-                        @if(esEntregaSinCargo){
+                        @if(esEntregaSinCargo && !esObsequio){
                             <!-- Motivo de la entrega sin cargo (obligatorio), al lado del Punto de Venta -->
                             <p-floatlabel variant="in" style="flex: 1;">
                                 <p-select [options]="motivosEntrega" formControlName="motivoEntrega" optionValue="valor" optionLabel="etiqueta" [style]="{width: '100%'}" />
@@ -66,7 +66,7 @@
                         <!-- Observaciones -->
                         <p-floatlabel variant="in" style="width: 100%;">
                             <textarea pTextarea formControlName="observacion" rows="2" autoResize="true" style="width: 100%;"></textarea>
-                            <label>Observaciones</label>
+                            <label>Observaciones{{ esObsequio ? ' *' : '' }}</label>
                         </p-floatlabel>
                     }
                 </div>
@@ -1098,7 +1098,7 @@
         ver AbrirModalFacturar/GuardarFacturar en el .ts), Guardar quedaba bloqueado pero Facturar
         seguía habilitado, permitiendo reintentar facturar una venta que ya puede tener un CAE real
         emitido en ARCA. -->
-        <p-button [label]="esEntregaSinCargo ? 'Confirmar entrega' : 'Facturar'" icon="pi pi-dollar" raised (onClick)="ConfirmarFacturacion()" [disabled]="venta.factura || (venta.estado == 'Finalizada' || venta.estado == 'Facturada' || venta.estado == 'Facturado')" />
+        <p-button [label]="esObsequio ? 'Confirmar obsequio' : (esEntregaSinCargo ? 'Confirmar entrega' : 'Facturar')" icon="pi pi-dollar" raised (onClick)="ConfirmarFacturacion()" [disabled]="venta.factura || (venta.estado == 'Finalizada' || venta.estado == 'Facturada' || venta.estado == 'Facturado')" />
     }
 </div>
 

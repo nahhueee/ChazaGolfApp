@@ -19,6 +19,8 @@ export class ObjFacturar {
     saldoPendiente:number = 0;
     // true cuando el modal confirma una Entrega sin cargo: sin pagos ni saldo a cuenta corriente.
     entregaSinCargo?: boolean;
+    // Obsequio (dic-2026): también viaja con entregaSinCargo = true; solo cambia el texto del modal.
+    obsequio?: boolean;
 
     // SOLO para Notas
     comprobanteAsociado?: {

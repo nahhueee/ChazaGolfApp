@@ -462,7 +462,12 @@ export class AddModVentasComponent {
       switchMap(([params, query]) => {
 
         const id = Number(params.get('id'));
-        const tipo = query['tipo'] ?? 'factura';
+        // Obsequio (dic-2026): la ruta usa tipo=obsequio, pero la pantalla internamente se comporta como
+        // 'factura' (mismos bloques de cliente, productos y totales) con el proceso fijo en Obsequio. El tipo de
+        // ruta solo decide la lista de procesos y a qué listado se vuelve (tipoListado).
+        const tipoRuta = query['tipo'] ?? 'factura';
+        this.modoObsequio = tipoRuta === 'obsequio';
+        const tipo = this.modoObsequio ? 'factura' : tipoRuta;
         // Facturar desde el listado de Notas de Empaque (fase 4): llega el id de la NE.
         const idNotaEmpaque = id === 0 && tipo !== 'pre' ? Number(query['notaEmpaque']) || 0 : 0;
         // Pasar a Nota de Empaque desde el listado de Pedidos (nov-2026): llega el id del Pedido.
@@ -474,7 +479,7 @@ export class AddModVentasComponent {
 
         return forkJoin({
           maestros: this.cargarDatosMaestros(),
-          procesos: this.miscService.ObtenerProcesosVenta(tipo),
+          procesos: this.miscService.ObtenerProcesosVenta(tipoRuta),
           venta: id > 0
             ? this.ventasService.ObtenerVenta(id)
             : of(null),
@@ -504,7 +509,7 @@ export class AddModVentasComponent {
           // mano. El backend igual la rechaza en ModificarBody.
           if (this.tipo === 'pre' && !puedeEditarseVenta(venta.idProceso, venta.estado)) {
             this.Notificaciones.Warn(`La nota de empaque Nro ${venta.nroProceso} está ${venta.estado} y ya no se puede modificar.`);
-            this.router.navigate(['/ventas'], { queryParams: { tipo: this.tipo } });
+            this.router.navigate(['/ventas'], { queryParams: { tipo: this.tipoListado } });
             return;
           }
 
@@ -535,6 +540,9 @@ export class AddModVentasComponent {
             this.formGenerales
               .get('proceso')
               ?.setValue(this.ProcesoPorDefecto());
+            // El setValue programático no dispara el (onChange) del selector; en Obsequio el selector no existe,
+            // así que se resuelve acá el número de comprobante y los campos forzados de la ESC/Obsequio.
+            if (this.modoObsequio) this.SetearTitulo();
           }
 
           if (notaEmpaque) this.PrecargarNotaEmpaque(notaEmpaque);
@@ -645,7 +653,18 @@ export class AddModVentasComponent {
     // valorizada, pero NO genera pagos, deuda ni movimientos de fondos: sin formulario de pago,
     // sin alta automática de cuenta corriente, sin chequeo de pagos vs. total y sin descuento
     // general, redondeo ni recargo por transferencia (se valoriza a precio de lista).
-    get esEntregaSinCargo(): boolean {return this.ProcesoControl?.id === ID_PROCESO.ENTREGA_SIN_CARGO;}
+    // Desde dic-2026 cubre también el Obsequio (proceso 10): sale sin cargo con las mismas reglas de pantalla
+    // (sin pagos, comprobante 99, sin descuento/redondeo, NE obligatoria). Lo que difiere (motivo, pregunta
+    // SÍ/NO, textos, observación obligatoria) se resuelve con esObsequio / modoObsequio.
+    get esEntregaSinCargo(): boolean {
+      const id = this.ProcesoControl?.id;
+      return id === ID_PROCESO.ENTREGA_SIN_CARGO || id === ID_PROCESO.OBSEQUIO;
+    }
+    get esObsequio(): boolean {return this.ProcesoControl?.id === ID_PROCESO.OBSEQUIO;}
+    // La pantalla se abrió desde Ventas → Obsequio (tipo=obsequio en la ruta).
+    modoObsequio = false;
+    // Listado al que se vuelve al guardar/cerrar.
+    get tipoListado(): string {return this.modoObsequio ? 'obsequio' : this.tipo;}
 
     // Entrega sin cargo restringida a clientes Embajador / Acuerdo (dic-2026, HANDOFF-obsequio-y-restriccion-esc.md).
     // Ya no es un botón del selector de proceso: se activa con una pregunta SÍ/NO obligatoria que aparece al elegir
@@ -664,7 +683,7 @@ export class AddModVentasComponent {
     // Solo en Facturación, en un comprobante nuevo y con el proceso en Factura / Cotización / la propia ESC.
     get mostrarPreguntaEntregaSinCargo(): boolean {
       const id = this.ProcesoControl?.id;
-      return this.tipo === 'factura' && !this.modificando && this.clienteAdmiteEntregaSinCargo &&
+      return this.tipo === 'factura' && !this.modoObsequio && !this.modificando && this.clienteAdmiteEntregaSinCargo &&
         (id === ID_PROCESO.FACTURA || id === ID_PROCESO.COTIZACION || id === ID_PROCESO.ENTREGA_SIN_CARGO);
     }
 
@@ -795,7 +814,7 @@ export class AddModVentasComponent {
       // Embajador / Acuerdo (ver ResponderEntregaSinCargo).
       const lista = this.procesos.filter(p =>
         p.id !== ID_PROCESO.NOTA_CREDITO && p.id !== ID_PROCESO.NOTA_DEBITO && p.id !== ID_PROCESO.DEVOLUCION_ENTREGA
-        && p.id !== ID_PROCESO.ENTREGA_SIN_CARGO);
+        && p.id !== ID_PROCESO.ENTREGA_SIN_CARGO && p.id !== ID_PROCESO.OBSEQUIO && p.id !== ID_PROCESO.DEVOLUCION_OBSEQUIO);
       // Pre-facturación: Nota de Empaque | Pedido | Presupuesto (de más a menos cercano a facturar).
       return this.tipo === 'pre' ? [...lista].sort((a, b) => (b.id ?? 0) - (a.id ?? 0)) : lista;
     }
@@ -803,6 +822,7 @@ export class AddModVentasComponent {
     // Nota de Empaque es el proceso por defecto de pre-facturación (oct-2026); en facturación
     // se mantiene la posición histórica.
     private ProcesoPorDefecto(): ProcesoVenta | undefined {
+      if (this.modoObsequio) return this.procesos.find(p => p.id === ID_PROCESO.OBSEQUIO);
       if (this.tipo === 'pre') return this.procesos.find(p => p.id === ID_PROCESO.NOTA_EMPAQUE) ?? this.procesos[1];
       // Por id y no por posición: la lista viene ordenada por descripción, y al sumarse procesos nuevos
       // (Entrega sin cargo / Devolución de entrega) el índice 1 dejó de ser Factura.
@@ -3058,9 +3078,22 @@ export class AddModVentasComponent {
 
   // Reglas de la ESC que se pueden chequear en pantalla antes de guardar/facturar (D3 y D8).
   private ValidarEntregaSinCargo(): boolean {
-    if (this.tipoRelacionado !== TIPO_RELACIONADO.NOTA_EMPAQUE || !this.nroRelacionado) {
-      this.Notificaciones.Warn("Una entrega sin cargo se emite a partir de una nota de empaque aprobada. Seleccionala en Relacionados.");
+    const nombre = this.esObsequio ? 'Un obsequio' : 'Una entrega sin cargo';
+    if (!this.clienteSeleccionado) {
+      this.Notificaciones.Warn(`${nombre} necesita un cliente.`);
       return false;
+    }
+    if (this.tipoRelacionado !== TIPO_RELACIONADO.NOTA_EMPAQUE || !this.nroRelacionado) {
+      this.Notificaciones.Warn(`${nombre} se emite a partir de una nota de empaque aprobada. Seleccionala en Relacionados.`);
+      return false;
+    }
+    if (this.esObsequio) {
+      if (!(this.formGenerales.get('observacion')?.value ?? '').trim()) {
+        this.Notificaciones.Warn("Indicá la observación del obsequio (qué se regala y por qué).");
+        this.formGenerales.get('observacion')?.markAsTouched();
+        return false;
+      }
+      return true;
     }
     if (!this.formGenerales.get('motivoEntrega')?.value) {
       this.Notificaciones.Warn("Indicá el motivo de la entrega sin cargo.");
@@ -3355,7 +3388,7 @@ export class AddModVentasComponent {
         !this.modificando ? "Se guardaron los cambios y se facturó correctamente" : "Venta actualizada y facturada correctamente"
       );
       this.MostrarComprobanteGuardado(this.venta.id);
-      this.router.navigateByUrl("/ventas?tipo=" + this.tipo);
+      this.router.navigateByUrl("/ventas?tipo=" + this.tipoListado);
       return;
     }
 
@@ -3518,10 +3551,10 @@ export class AddModVentasComponent {
                 minute: '2-digit', 
                 hour12: false 
               });
-              this.router.navigateByUrl("/ventas?tipo=" + this.tipo);
+              this.router.navigateByUrl("/ventas?tipo=" + this.tipoListado);
             } else {
               this.Notificaciones.Success("Se guardaron los cambios y se facturó correctamente");
-              this.router.navigateByUrl("/ventas?tipo=" + this.tipo);
+              this.router.navigateByUrl("/ventas?tipo=" + this.tipoListado);
             }
           }
         },
@@ -3538,10 +3571,10 @@ export class AddModVentasComponent {
 
             if(!finalizando){
               this.Notificaciones.Success(this.venta.proceso + " actualizado/a correctamente");
-              this.router.navigateByUrl("/ventas?tipo=" + this.tipo)
+              this.router.navigateByUrl("/ventas?tipo=" + this.tipoListado)
             }else{
               this.Notificaciones.Success("Venta actualizada y facturada correctamente");
-              this.router.navigateByUrl("/ventas?tipo=" + this.tipo)
+              this.router.navigateByUrl("/ventas?tipo=" + this.tipoListado)
             } 
           }   
         },
@@ -3575,12 +3608,12 @@ export class AddModVentasComponent {
             label: 'Aceptar',
         },
         accept: () => {
-          this.router.navigateByUrl("/ventas?tipo=" + this.tipo)
+          this.router.navigateByUrl("/ventas?tipo=" + this.tipoListado)
         },
         reject: () => {},
       });
     } else {
-      this.router.navigateByUrl("/ventas?tipo=" + this.tipo)
+      this.router.navigateByUrl("/ventas?tipo=" + this.tipoListado)
     }
   }
 
@@ -3680,6 +3713,7 @@ export class AddModVentasComponent {
     this.objFacturar.saldoPendiente = this.getSaldoPendiente;
     // Entrega sin cargo: el modal no muestra pagos ni avisa de saldo a cuenta corriente.
     this.objFacturar.entregaSinCargo = this.esEntregaSinCargo;
+    this.objFacturar.obsequio = this.esObsequio;
     if (this.esEntregaSinCargo) {
       this.objFacturar.pagos = [];
       this.objFacturar.saldoPendiente = 0;
@@ -3852,7 +3886,7 @@ export class AddModVentasComponent {
     // Adelanto sin productos: el motivo elegido es la observación de la venta (misma
     // convención que la NC X sin productos, ver nota-credito-x.component.ts).
     if (this.adelantoSinProductos) this.venta.observacion = this.formAdelanto.get('motivo')?.value || undefined;
-    this.venta.motivoEntrega = this.esEntregaSinCargo ? (this.formGenerales.get('motivoEntrega')?.value ?? undefined) : undefined;
+    this.venta.motivoEntrega = (this.esEntregaSinCargo && !this.esObsequio) ? (this.formGenerales.get('motivoEntrega')?.value ?? undefined) : undefined;
     this.venta.ajuste = this.formFacturacion.get('ajuste')?.value == true ? 1 : 0;
     
     this.venta.cliente = this.clienteSeleccionado;
