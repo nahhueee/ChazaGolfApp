@@ -24,9 +24,14 @@
                              edición (modificando): cambiar el tipo pisaría venta.idProceso al guardar pero
                              el nroProceso quedaría con el número del tipo original y chocaría contra
                              UNIQUE(idProceso, nroProceso). Bug real en producción, ago-2026. -->
+                        @if(!esEntregaSinCargo){
                         <p-selectbutton class="selector-proceso" [options]="procesosSeleccionables" formControlName="proceso" optionLabel="descripcion"
                             [allowEmpty]="false"
                             [disabled]="modificando || (productosFactura.length > 0 && ProcesoControl.descripcion == 'PRESUPUESTO') || (ProcesoControl?.id == 7 && tipoRelacionado == 'PEDIDO')" (onChange)="SetearTitulo(); CargarAdelantosDisponibles()" />
+                        } @else {
+                            <!-- Entrega sin cargo (dic-2026): el proceso lo fija la pregunta de más abajo -->
+                            <span class="tag-entrega-sin-cargo">Entrega sin cargo</span>
+                        }
                         <!-- Fecha -->
                         <p-floatlabel variant="in" class="campo-fecha">
                             <p-datepicker formControlName="fecha" showIcon iconDisplay="input" />
@@ -162,6 +167,26 @@
             </div>
         </form>
     </div>
+
+    <!-- Entrega sin cargo (dic-2026): pregunta obligatoria para clientes Embajador / Acuerdo -->
+    @if(mostrarPreguntaEntregaSinCargo){
+        <div class="pregunta-entrega-sin-cargo" [class.sin-responder]="preguntaEntregaSinResponder && respuestaEntregaSinCargo === null">
+            <div class="pregunta-texto">
+                <strong>¿Es una entrega sin cargo?</strong>
+                <span>Es obligatorio responder antes de guardar o facturar.</span>
+            </div>
+            <p-selectbutton
+                [options]="opcionesEntregaSinCargo"
+                [ngModel]="respuestaEntregaSinCargo"
+                optionLabel="etiqueta"
+                optionValue="valor"
+                [allowEmpty]="true"
+                (onChange)="ResponderEntregaSinCargo($event.value)" />
+            @if(respuestaEntregaSinCargo === 'SI'){
+                <span class="pregunta-aviso">No genera deuda ni cobro; descuenta stock.</span>
+            }
+        </div>
+    }
 
     <!-- Adelanto: Factura fiscal sin productos o servicios (importe libre + motivo) -->
     @if(puedeAdelantoSinProductos || adelantoSinProductos){
@@ -828,7 +853,7 @@
 
                         <!-- Tipo Comprobante -->
                         <p-floatlabel variant="in">
-                            <p-select [options]="comprobantes" formControlName="tComprobante" optionValue="id" optionLabel="descripcion" [disabled]="soloLecturaPorEdicion || aplicaAdelantos" (onChange)="CambioTipoComprobante()" />
+                            <p-select [options]="comprobantes" formControlName="tComprobante" optionValue="id" optionLabel="descripcion" [disabled]="soloLecturaPorEdicion || aplicaAdelantos || esEntregaSinCargo" (onChange)="CambioTipoComprobante()" />
                             <label>Tipo Comprobante</label>
                         </p-floatlabel>
                     </div>

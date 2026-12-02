@@ -784,3 +784,37 @@ p-divider {
     }
   }
 }
+
+
+/* Entrega sin cargo: pregunta obligatoria para clientes Embajador / Acuerdo (dic-2026) */
+.pregunta-entrega-sin-cargo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 10px 0;
+  padding: 12px 16px;
+  border: 2px solid var(--p-primary-color);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--p-primary-color) 10%, transparent);
+}
+.pregunta-entrega-sin-cargo.sin-responder {
+  border-color: var(--p-red-400);
+}
+.pregunta-entrega-sin-cargo .pregunta-texto {
+  display: flex;
+  flex-direction: column;
+}
+.pregunta-entrega-sin-cargo .pregunta-texto span,
+.pregunta-entrega-sin-cargo .pregunta-aviso {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+.tag-entrega-sin-cargo {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--p-primary-color);
+  border-radius: 6px;
+  font-weight: 600;
+  color: var(--p-primary-color);
+}

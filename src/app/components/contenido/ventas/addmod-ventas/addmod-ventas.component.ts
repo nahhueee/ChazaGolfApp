@@ -85,6 +85,7 @@ import {
   PORCENTAJE_RECARGO_TRANSFERENCIA,
   CONDICION_IVA_RESPONSABLE_INSCRIPTO,
   MOTIVO_ENTREGA_SIN_CARGO,
+  CATEGORIAS_CON_ENTREGA_SIN_CARGO,
 } from '../models/venta.constants';
 import { DialogChequeComponent, DatosCheque } from '../dialog-cheque/dialog-cheque.component';
 import { TotalesVenta } from '../models/venta.types';
@@ -646,6 +647,27 @@ export class AddModVentasComponent {
     // general, redondeo ni recargo por transferencia (se valoriza a precio de lista).
     get esEntregaSinCargo(): boolean {return this.ProcesoControl?.id === ID_PROCESO.ENTREGA_SIN_CARGO;}
 
+    // Entrega sin cargo restringida a clientes Embajador / Acuerdo (dic-2026, HANDOFF-obsequio-y-restriccion-esc.md).
+    // Ya no es un botón del selector de proceso: se activa con una pregunta SÍ/NO obligatoria que aparece al elegir
+    // un cliente de esas categorías. SÍ fuerza internamente el proceso ESC; NO vuelve al proceso anterior. El
+    // backend revalida la categoría leyéndola de la base. Strings 'SI'/'NO' y no boolean: el false del SelectButton
+    // se confunde fácil con "sin valor".
+    respuestaEntregaSinCargo: 'SI' | 'NO' | null = null;
+    preguntaEntregaSinResponder = false;
+    readonly opcionesEntregaSinCargo = [{ etiqueta: 'SÍ', valor: 'SI' }, { etiqueta: 'NO', valor: 'NO' }];
+    private procesoAntesDeEntrega: ProcesoVenta | null = null;
+    private idClienteRespuestaEntrega: number | null = null;
+
+    get clienteAdmiteEntregaSinCargo(): boolean {
+      return CATEGORIAS_CON_ENTREGA_SIN_CARGO.includes(this.clienteSeleccionado?.idCategoria ?? -1);
+    }
+    // Solo en Facturación, en un comprobante nuevo y con el proceso en Factura / Cotización / la propia ESC.
+    get mostrarPreguntaEntregaSinCargo(): boolean {
+      const id = this.ProcesoControl?.id;
+      return this.tipo === 'factura' && !this.modificando && this.clienteAdmiteEntregaSinCargo &&
+        (id === ID_PROCESO.FACTURA || id === ID_PROCESO.COTIZACION || id === ID_PROCESO.ENTREGA_SIN_CARGO);
+    }
+
     get esNotaEmpaque(): boolean {return this.tipo === 'pre' && this.ProcesoControl?.id === ID_PROCESO.NOTA_EMPAQUE;}
     // Pedido y Nota de Empaque no se guardan sin fecha de entrega (nov-2026); el Presupuesto no la exige.
     get fechaEntregaObligatoria(): boolean {return this.tipo === 'pre' && (this.ProcesoControl?.id === ID_PROCESO.PEDIDO || this.ProcesoControl?.id === ID_PROCESO.NOTA_EMPAQUE);}
@@ -769,9 +791,11 @@ export class AddModVentasComponent {
     // intacto para no romper el .find() por id que resuelve el valor del combo al editar una venta.
     get procesosSeleccionables(): ProcesoVenta[] {
       // La Devolución de entrega (9) nunca se emite desde acá: va por el diálogo de la fila de la ESC (F3).
-      // La Entrega sin cargo (8) sí es seleccionable en Facturación (F2).
+      // La Entrega sin cargo (8) tampoco es un botón (dic-2026): se activa con la pregunta SÍ/NO para clientes
+      // Embajador / Acuerdo (ver ResponderEntregaSinCargo).
       const lista = this.procesos.filter(p =>
-        p.id !== ID_PROCESO.NOTA_CREDITO && p.id !== ID_PROCESO.NOTA_DEBITO && p.id !== ID_PROCESO.DEVOLUCION_ENTREGA);
+        p.id !== ID_PROCESO.NOTA_CREDITO && p.id !== ID_PROCESO.NOTA_DEBITO && p.id !== ID_PROCESO.DEVOLUCION_ENTREGA
+        && p.id !== ID_PROCESO.ENTREGA_SIN_CARGO);
       // Pre-facturación: Nota de Empaque | Pedido | Presupuesto (de más a menos cercano a facturar).
       return this.tipo === 'pre' ? [...lista].sort((a, b) => (b.id ?? 0) - (a.id ?? 0)) : lista;
     }
@@ -960,6 +984,10 @@ export class AddModVentasComponent {
     this.resumenAdelantos = null;
     this.adelantosAplicados = [];
     this.clienteSeleccionado = undefined;
+    this.respuestaEntregaSinCargo = null;
+    this.preguntaEntregaSinResponder = false;
+    this.procesoAntesDeEntrega = null;
+    this.idClienteRespuestaEntrega = null;
     this.clienteBloqueadoPorRelacion = false;
     this.itemsBloqueadosPorRelacion = false;
     // Mismo motivo que itemsBloqueadosPorRelacion arriba: sin este reset, el flag de
@@ -1533,6 +1561,13 @@ export class AddModVentasComponent {
       this.CalcularTotalGeneral();
       return;
     }
+    // Entrega sin cargo (dic-2026): nunca lleva comprobante fiscal y el proceso lo decide la pregunta SÍ/NO; sin
+    // esto, tocar el comprobante la convertía en Factura/Cotización (idProceso equivocado) sin avisar.
+    if (this.esEntregaSinCargo) {
+      this.formFacturacion.get('tComprobante')?.setValue(TIPO_COMPROBANTE.SIN_COMPROBANTE);
+      this.CalcularTotalGeneral();
+      return;
+    }
     // El adelanto sin productos solo existe en comprobantes fiscales: si se pasa a Sin
     // comprobante (Cotización) se descarta, para no dejar un importe libre sin sentido.
     if (this.adelantoSinProductos && this.TipoComprobanteControl == TIPO_COMPROBANTE.SIN_COMPROBANTE) {
@@ -1599,6 +1634,10 @@ export class AddModVentasComponent {
         .pipe(takeUntil(this.destroy$)) 
         .subscribe(response => {
           this.clienteSeleccionado = response;
+          // Dic-2026: la respuesta a "¿Es una entrega sin cargo?" es por cliente. Si cambió, se borra y se vuelve al
+          // proceso anterior; con el mismo cliente (ej. al precargar desde una NE) se conserva.
+          if (this.respuestaEntregaSinCargo !== null && this.clienteSeleccionado?.id !== this.idClienteRespuestaEntrega)
+            this.ReiniciarRespuestaEntregaSinCargo();
           if(this.tipo === 'factura' && this.ProcesoControl?.id === ID_PROCESO.FACTURA && this.datosFiscalesFaltantes.length > 0)
             this.AvisarDatosFiscalesFaltantes();
           if(this.clienteSeleccionado?.idListaPrecio == LISTA_PRECIO.CONSUMIDOR_FINAL) this.formFacturacion.get('ajuste')?.setValue(false);
@@ -2138,9 +2177,12 @@ export class AddModVentasComponent {
 
     const esNota = venta.idProceso === ID_PROCESO.NOTA_EMPAQUE;
     const tieneDatos = esNota && !!venta.idEmpresa && !!venta.idTipoComprobante;
-    const idComprobante = tieneDatos ? venta.idTipoComprobante! : TIPO_COMPROBANTE.SIN_COMPROBANTE;
+    // Entrega sin cargo (dic-2026): el proceso lo decide la pregunta SÍ/NO y no se pisa al cargar la NE; el
+    // comprobante es siempre Sin comprobante (se ignora el que traiga la NE).
+    const esEsc = this.esEntregaSinCargo;
+    const idComprobante = (tieneDatos && !esEsc) ? venta.idTipoComprobante! : TIPO_COMPROBANTE.SIN_COMPROBANTE;
 
-    const proceso = this.procesos.find(p => p.id === (idComprobante === TIPO_COMPROBANTE.SIN_COMPROBANTE ? ID_PROCESO.COTIZACION : ID_PROCESO.FACTURA));
+    const proceso = esEsc ? undefined : this.procesos.find(p => p.id === (idComprobante === TIPO_COMPROBANTE.SIN_COMPROBANTE ? ID_PROCESO.COTIZACION : ID_PROCESO.FACTURA));
     if (proceso) this.formGenerales.get('proceso')?.setValue(proceso);
     if (tieneDatos) this.formFacturacion.get('empresa')?.setValue(venta.idEmpresa);
 
@@ -2206,7 +2248,7 @@ export class AddModVentasComponent {
         if (nePendienteDeAdelantos && this.ProcesoControl.id !== ID_PROCESO.FACTURA && this.ProcesoControl.id !== ID_PROCESO.COTIZACION) {
           this.nroRelacionado = 0;
           this.tipoRelacionado = "";
-          this.Notificaciones.Warn(`La nota de empaque Nro ${venta.nroProceso} tiene adelantos facturados: solo se puede facturar con Factura A/B/C (o cerrar con Cotización si los adelantos cubren el total). Cambiá el proceso a Factura o desvinculá los adelantos en la nota.`);
+          this.Notificaciones.Warn(`La nota de empaque Nro ${venta.nroProceso} tiene adelantos facturados: solo se puede facturar con Factura A/B/C (o cerrar con Cotización si los adelantos cubren el total). Cambiá el proceso a Factura (si estabas en una entrega sin cargo, respondé NO a la pregunta) o desvinculá los adelantos en la nota.`);
           return;
         }
         this.adelantosAplicados = nePendienteDeAdelantos ? venta.adelantos! : [];
@@ -3028,6 +3070,52 @@ export class AddModVentasComponent {
     return true;
   }
 
+  // Respuesta a "¿Es una entrega sin cargo?" (dic-2026). SÍ fuerza el proceso ESC (que ya no está en el selector);
+  // NO vuelve al proceso que había antes; null (se destildó el botón) borra la respuesta.
+  ResponderEntregaSinCargo(valor: 'SI' | 'NO' | null): void {
+    if (valor == null) { this.ReiniciarRespuestaEntregaSinCargo(); return; }
+    if (valor === 'SI') {
+      const esc = this.procesos.find(p => p.id === ID_PROCESO.ENTREGA_SIN_CARGO);
+      if (!esc) { this.Notificaciones.Error("No se encontró el proceso Entrega sin cargo."); return; }
+      if (!this.esEntregaSinCargo) this.procesoAntesDeEntrega = this.ProcesoControl;
+      this.CambiarProcesoSinSelector(esc);
+    } else if (this.esEntregaSinCargo) {
+      this.CambiarProcesoSinSelector(this.procesoAntesDeEntrega ?? this.ProcesoPorDefecto());
+      this.procesoAntesDeEntrega = null;
+    }
+    this.respuestaEntregaSinCargo = valor;
+    this.idClienteRespuestaEntrega = this.clienteSeleccionado?.id ?? null;
+    this.preguntaEntregaSinResponder = false;
+  }
+
+  private ReiniciarRespuestaEntregaSinCargo(): void {
+    if (this.esEntregaSinCargo) this.CambiarProcesoSinSelector(this.procesoAntesDeEntrega ?? this.ProcesoPorDefecto());
+    this.respuestaEntregaSinCargo = null;
+    this.preguntaEntregaSinResponder = false;
+    this.procesoAntesDeEntrega = null;
+    this.idClienteRespuestaEntrega = null;
+  }
+
+  // El setValue programático no dispara el (onChange) del selector de proceso, por eso se llama SetearTitulo()
+  // a mano. SetearTitulo pisa la empresa con la primera de la lista en una venta nueva: se restaura para no
+  // perder la que trae una NE (empresa y comprobante precargados).
+  private CambiarProcesoSinSelector(proceso: ProcesoVenta | undefined): void {
+    if (!proceso) return;
+    const empresa = this.formFacturacion.get('empresa')?.value;
+    this.formGenerales.get('proceso')?.setValue(proceso);
+    this.SetearTitulo();
+    if (empresa != null) this.formFacturacion.get('empresa')?.setValue(empresa);
+    this.CargarAdelantosDisponibles();
+  }
+
+  // Un cliente Embajador / Acuerdo no puede facturar ni cotizar sin decidir si es una entrega sin cargo.
+  private ValidarRespuestaEntregaSinCargo(): boolean {
+    if (!this.mostrarPreguntaEntregaSinCargo || this.respuestaEntregaSinCargo !== null) return true;
+    this.preguntaEntregaSinResponder = true;
+    this.Notificaciones.Warn("Tenés que indicar si es una entrega sin cargo.");
+    return false;
+  }
+
   ObtenerTalleReal(tx: string, objeto: any): string | null {
     const talles = objeto.tallesSeleccionados.split(',').map(t => t.trim());
     const clavesConValor = Object.keys(objeto)
@@ -3311,6 +3399,8 @@ export class AddModVentasComponent {
 
     if (this.esNotaEmpaque && !this.ValidarDatosFacturacionNota()) return;
 
+    if (!this.ValidarRespuestaEntregaSinCargo()) return;
+
     if (this.esEntregaSinCargo && !this.ValidarEntregaSinCargo()) return;
 
     if (this.adelantoSinProductos && !this.AdelantoValido()) {
@@ -3512,6 +3602,8 @@ export class AddModVentasComponent {
       this.AvisarDatosFiscalesFaltantes();
       return;
     }
+
+    if (!this.ValidarRespuestaEntregaSinCargo()) return;
 
     if (this.esEntregaSinCargo && !this.ValidarEntregaSinCargo()) return;
 

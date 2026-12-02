@@ -42,6 +42,16 @@
                 }
             </div>
 
+            @if(datosFacturar.entregaSinCargo){
+                <div class="alerta alerta-warn">
+                    <span class="alerta-icon">⚠️</span>
+                    <div class="alerta-texto">
+                        Vas a registrar una <b>entrega sin cargo</b>: descuenta stock, no genera deuda ni cobro
+                        y solo se revierte con una devolución de entrega. Revisá que sea lo que querés hacer.
+                    </div>
+                </div>
+            }
+
             @if(datosFacturar.tipoComprobante != 99 && datosFacturar.tipoComprobante != 100){
                 <div class="alerta alerta-warn">
                     <span class="alerta-icon">⚠️</span>

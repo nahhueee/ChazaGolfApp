@@ -65,6 +65,8 @@ export type CondicionIva = ValueOf<typeof CONDICION_IVA>;
 export const CATEGORIA_CLIENTE = {
   MINORISTA: 1,
   MAYORISTA: 2,
+  EMBAJADOR: 3,
+  ACUERDO: 4, // "ACUERDO / PREMIOS"
 } as const;
 
 export type CategoriaCliente = ValueOf<typeof CATEGORIA_CLIENTE>;
@@ -108,6 +110,13 @@ export const MOTIVO_ENTREGA_SIN_CARGO = {
 } as const;
 
 export type MotivoEntregaSinCargo = ValueOf<typeof MOTIVO_ENTREGA_SIN_CARGO>;
+
+/**
+ * Categorías de cliente (ids de `categorias_cliente`, son datos: deben coincidir con la base y con
+ * CATEGORIA_CLIENTE del back, ventaEstados.ts) a las que se les puede emitir una Entrega sin cargo (dic-2026,
+ * ver HANDOFF-obsequio-y-restriccion-esc.md). 12 PRESENTES y 15 REGALO / SPONSOR quedan afuera a propósito.
+ */
+export const CATEGORIAS_CON_ENTREGA_SIN_CARGO: readonly number[] = [CATEGORIA_CLIENTE.EMBAJADOR, CATEGORIA_CLIENTE.ACUERDO];
 
 /**
  * Título que sale en el comprobante IMPRESO para la Entrega sin cargo y su Devolución (decisión D9):
