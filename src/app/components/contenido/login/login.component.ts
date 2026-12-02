@@ -101,7 +101,10 @@ export class LoginComponent {
             // Token JWT devuelto por el login: reemplaza al viejo archivo de sesión
             // del backend (se pisaba con el último login). ApiService lo usa para
             // el header Authorization en cada request.
-            token: (response as any).token
+            token: (response as any).token,
+            // Permiso por usuario de la Factura "sin productos o servicios" (2-dic-2026),
+            // ver UsuariosService.PuedeFacturarSinProductos.
+            permiteFacturaSinProductos: Number((response as any).permiteFacturaSinProductos) === 1
           },
           timestamp: new Date().getTime(),
         };

@@ -221,6 +221,9 @@ export class AddModVentasComponent {
   // reportes/NC fiscal funcionen sin tratamiento especial. El motivo viaja además en
   // ventas.observacion (ver ArmarObjetoVenta).
   adelantoSinProductos = false;
+  // Permiso por usuario (2-dic-2026, en principio OMAR y GABRIELA): se lee una vez de la
+  // sesión en ngOnInit, no en el getter (que corre en cada detección de cambios).
+  private permiteFacturaSinProductos = false;
   // Catálogo 'motivos-sin-productos' (solo activos, ya ordenados). Se carga en ngOnInit.
   motivosAdelanto: string[] = [];
   formAdelanto: FormGroup = new FormGroup({
@@ -410,6 +413,7 @@ export class AddModVentasComponent {
 
   ngOnInit(): void {
     this.sesion = this.usuariosService.GetSesion().data;
+    this.permiteFacturaSinProductos = this.usuariosService.PuedeFacturarSinProductos();
     // El adelanto sin productos se recalcula desde el valor YA actualizado del form: con
     // (input) en el template, el handler corría antes de que la máscara (imask) escribiera el
     // control y el total quedaba un dígito atrasado (2.500.000 se veía como 250.000).
@@ -699,13 +703,15 @@ export class AddModVentasComponent {
     // Se ofrece la opción "Sin productos o servicios" solo en una Factura fiscal (A/B/C)
     // NUEVA, sin documento relacionado y mientras no haya ítems cargados (así el tildado
     // nunca descarta datos tipeados). Cotización/Sin comprobante/Entrega sin cargo y la
-    // edición de una venta existente quedan afuera.
+    // edición de una venta existente quedan afuera. Desde dic-2026, además, solo para los
+    // usuarios con permiso (ver UsuariosService.PuedeFacturarSinProductos).
     get puedeAdelantoSinProductos(): boolean {
       const comprobante = this.TipoComprobanteControl;
       const esFiscal = comprobante === TIPO_COMPROBANTE.FACTURA_A
         || comprobante === TIPO_COMPROBANTE.FACTURA_B
         || comprobante === TIPO_COMPROBANTE.FACTURA_C;
-      return this.tipo === 'factura'
+      return this.permiteFacturaSinProductos
+        && this.tipo === 'factura'
         && this.ProcesoControl?.id === ID_PROCESO.FACTURA
         && esFiscal
         && !this.modificando
