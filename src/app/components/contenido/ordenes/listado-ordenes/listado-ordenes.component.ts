@@ -41,6 +41,7 @@ export class ListadoOrdenesComponent implements OnInit {
   ordenes: OrdenIngreso[] = [];
   totalRecords: number = 0;
   loading: boolean = false;
+  totalPendiente: number = 0;
 
   filtros:FormGroup;
   filtroActual: FiltroOrdenes = new FiltroOrdenes();
@@ -48,8 +49,9 @@ export class ListadoOrdenesComponent implements OnInit {
   ordenSeleccionada:OrdenIngreso;
   recepcionesVisible:boolean = false;
 
+  // "Activas" (por defecto) = Nueva + Pendiente; "Todas" no filtra por estado
   estados = [
-    "Nueva", "Pendiente", "Finalizada", "Incompleta"
+    "Activas", "Nueva", "Pendiente", "Finalizada", "Incompleta", "Anulada", "Todas"
   ]
 
   constructor(
@@ -63,14 +65,15 @@ export class ListadoOrdenesComponent implements OnInit {
     this.filtros = new FormGroup({
       nroOrden: new FormControl(''),
       nroCorte: new FormControl(''),
-      estado: new FormControl('')
+      articulo: new FormControl(''),
+      estado: new FormControl('Activas')
     });
   }
 
   ngOnInit() {
   }
 
-  GetSeverity(estado: string): 'info' | 'warn' | 'success' | 'danger' {
+  GetSeverity(estado: string): 'info' | 'warn' | 'success' | 'danger' | 'secondary' {
     if (!estado) return 'info';
 
     const value = estado.toLowerCase();
@@ -83,8 +86,13 @@ export class ListadoOrdenesComponent implements OnInit {
       return 'warn';
     }
 
-    if (value === 'finalizada' || value === 'incompleta') {
+    if (value === 'finalizada') {
       return 'success';
+    }
+
+    // Cerrada con mercadería sin recibir: no se confunde con Finalizada
+    if (value === 'incompleta') {
+      return 'secondary';
     }
 
     if (value === 'anulada') {
@@ -106,19 +114,41 @@ export class ListadoOrdenesComponent implements OnInit {
       busqueda: busqueda,
       nroOrden: this.filtros.get('nroOrden')?.value ?? 0,
       nroCorte: this.filtros.get('nroCorte')?.value ?? 0,
-      estado: this.filtros.get('estado')?.value ?? ''
+      estado: this.filtros.get('estado')?.value ?? 'Activas',
+      articulo: this.filtros.get('articulo')?.value ?? ''
     });
 
     this.ordenIngresoService.Obtener(this.filtroActual).subscribe(response => {
       this.ordenes = response.registros;
       this.totalRecords = response.total;
+      this.totalPendiente = response.totalPendiente ?? 0;
       this.loading = false;
     });
   }
 
   LimpiarFiltros(){
-    this.filtros.reset();
+    this.filtros.reset({ nroOrden: '', nroCorte: '', articulo: '', estado: 'Activas' });
     this.Buscar();
+  }
+
+  // Una orden suele ser un articulo en varios colores: "Nombre · 3 colores" (+N si hay mas de un articulo)
+  ResumenArticulo(orden:OrdenIngreso): string {
+    if (!orden.articulo) return '-';
+    let texto = orden.articulo;
+    if ((orden.cantArticulos ?? 0) > 1) texto += ` +${orden.cantArticulos! - 1}`;
+    if ((orden.cantItems ?? 0) > 1) texto += ` · ${orden.cantItems} colores`;
+    return texto;
+  }
+
+  // Porcentaje de lo pedido que ya se recibio (para la barra de la columna Pendiente)
+  PorcentajeRecibido(orden:OrdenIngreso): number {
+    const pedidas = orden.unidadesPedidas ?? 0;
+    if (pedidas <= 0) return 0;
+    return Math.min(100, Math.round(((orden.unidadesRecibidas ?? 0) / pedidas) * 100));
+  }
+
+  FormatearUnidades(valor:number): string {
+    return (valor ?? 0).toLocaleString('es-AR');
   }
 
   Visualizar(id:number){

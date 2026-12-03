@@ -19,6 +19,12 @@
             <label>N° Corte</label>
         </p-floatlabel>
 
+        <!-- Articulo (nombre, codigo o codigo de barras) -->
+        <p-floatlabel variant="on">
+            <input pInputText formControlName="articulo" type="text" class="input-articulo"/>
+            <label>Artículo / Código</label>
+        </p-floatlabel>
+
         <!-- Estados -->
         <p-floatlabel variant="on">
             <p-select [options]="estados" formControlName="estado"/>
@@ -26,6 +32,14 @@
         </p-floatlabel>
       </div>
        
+      <!-- Total de unidades pendientes de ingresar, segun los filtros aplicados -->
+      <div class="total-pendiente" pTooltip="Unidades pendientes de ingresar según los filtros aplicados" tooltipPosition="bottom">
+          <i class="pi pi-inbox"></i>
+          <span class="titulo">Pendiente de ingresar</span>
+          <strong class="valor">{{ FormatearUnidades(totalPendiente) }}</strong>
+          <span class="unidad">u.</span>
+      </div>
+
       <div class="der">
           <p-button label="Buscar" severity="primary" icon="pi pi-search" (onClick)="Buscar()"/>
           <p-button label="Limpiar" severity="secondary" icon="pi pi-filter-slash" (onClick)="LimpiarFiltros()" />
@@ -42,15 +56,17 @@
         (onLazyLoad)="Buscar($event)"
         [loading]="loading"
         [rowsPerPageOptions]="[10,20,50]"
-        [tableStyle]="{ 'min-width': '60rem' }">
+        [tableStyle]="{ 'min-width': '70rem' }">
         
             <ng-template #header>
                 <tr>
                     <th>Nro</th>
                     <th>Proveedor</th>
                     <th>Nro Corte</th>
+                    <th>Artículo</th>
                     <th>Fecha</th>
                     <th>Estado</th>
+                    <th class="col-pendiente">Pendiente / Pedido</th>
                     <th>Actualización</th>
                     <th>Acciones</th>
                 </tr>
@@ -60,9 +76,20 @@
                     <td>{{ orden.id }}</td>
                     <td>SUCEDE SRL</td>
                     <td>{{ orden.corte }}</td>
+                    <td>{{ ResumenArticulo(orden) }}</td>
                     <td>{{ orden.fecha | date:'dd-MM-yy'}}</td>
                     <td>
                         <p-tag [value]="orden.estado" [severity]="GetSeverity(orden.estado)" />
+                    </td>
+                    <td class="col-pendiente">
+                        @if (orden.estado == 'Anulada') {
+                            <span class="sin-dato">-</span>
+                        } @else {
+                            <div class="pendiente-celda">
+                                <span><strong>{{ FormatearUnidades(orden.unidadesPendientes!) }}</strong> / {{ FormatearUnidades(orden.unidadesPedidas!) }}</span>
+                                <div class="barra"><div class="barra-relleno" [style.width.%]="PorcentajeRecibido(orden)"></div></div>
+                            </div>
+                        }
                     </td>
                     <td>{{ orden.actualizacion | date:'dd-MM-yy HH:mm' }}</td>
                     <td>
@@ -74,6 +101,11 @@
                             <p-button severity="danger" styleClass="p-button-sm" [rounded]="true" [outlined]="true" icon="pi pi-trash" (onClick)="AnularRecepcion($event, orden.id)" pTooltip="Anular Orden" tooltipPosition="bottom" [disabled]="orden.estado != 'Nueva'"/>
                         </div>
                     </td>
+                </tr>
+            </ng-template>
+            <ng-template #emptymessage>
+                <tr>
+                    <td colspan="9" class="sin-datos">No hay órdenes para los filtros aplicados.</td>
                 </tr>
             </ng-template>
         </p-table>

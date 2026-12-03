@@ -7,3 +7,58 @@
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
+.input-articulo{
+    width: 260px;
+}
+
+// Total de unidades pendientes de ingresar (junto a los filtros)
+.total-pendiente{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border: 1px solid var(--surface-border);
+    border-radius: 8px;
+    background-color: var(--p-inputtext-background);
+
+    .titulo{
+        font-size: 12px;
+        color: var(--text-color-secondary);
+    }
+    .valor{
+        font-size: 1.25rem;
+    }
+    .unidad{
+        font-size: 12px;
+        color: var(--text-color-secondary);
+    }
+}
+
+// Columna Pendiente / Pedido con barra de lo ya recibido
+.col-pendiente{
+    min-width: 9rem;
+}
+.pendiente-celda{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.barra{
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--surface-border);
+    overflow: hidden;
+}
+.barra-relleno{
+    height: 100%;
+    background-color: var(--p-primary-color);
+}
+.sin-dato{
+    color: var(--text-color-secondary);
+}
+.sin-datos{
+    text-align: center;
+    color: var(--text-color-secondary);
+    padding: 20px;
+}
