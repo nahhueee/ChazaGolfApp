@@ -1,7 +1,6 @@
 .contenido{
   height: 100%;
   overflow-y: auto;
-  padding-bottom: 20px;
 }
 
 .header-custom{
@@ -11,15 +10,20 @@
 
 .seccion{
   width: 100%;
-  padding: 20px;
-  margin-bottom: 20px;
+  padding: 16px;
+  margin-bottom: 12px;
   border-radius: 10px;
   background-color: var(--surface-card);
+
+  // La última sección no necesita margen inferior: era lo que forzaba el scroll.
+  &:last-child{
+    margin-bottom: 0;
+  }
 
   h3{
     font-size: 15px;
     font-family: 'Poppins';
-    margin-bottom: 20px;
+    margin-bottom: 14px;
   }
 }
 

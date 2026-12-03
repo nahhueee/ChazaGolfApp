@@ -33,7 +33,7 @@
                         </p-floatlabel>
 
                         <p-floatlabel variant="in">
-                            <p-select [options]="puntos" formControlName="punto" optionLabel="descripcion" />
+                            <p-select [options]="puntos" formControlName="punto" optionLabel="descripcion" appendTo="body" />
                             <label>Punto de Venta</label>
                         </p-floatlabel>
                     </div>
@@ -59,7 +59,7 @@
 
             <form [formGroup]="formCargo" class="formCargo" autocomplete="off">
                 <p-floatlabel variant="in">
-                    <p-select [options]="motivos" formControlName="motivo"/>
+                    <p-select [options]="motivos" formControlName="motivo" appendTo="body" />
                     <label>Motivo</label>
                 </p-floatlabel>
 
