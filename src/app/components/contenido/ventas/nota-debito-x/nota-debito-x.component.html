@@ -63,6 +63,13 @@
                     <label>Motivo</label>
                 </p-floatlabel>
 
+                @if (esMotivoOtro) {
+                    <p-floatlabel variant="in">
+                        <input pInputText type="text" formControlName="detalle" [attr.maxlength]="detalleMotivoMax"/>
+                        <label>Detalle del motivo *</label>
+                    </p-floatlabel>
+                }
+
                 <p-floatlabel variant="in">
                     <input pInputText type="text" formControlName="total" [imask]="decimal_mask"/>
                     <label>Total</label>

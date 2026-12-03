@@ -19,12 +19,17 @@ import { Empresa } from '../../../../models/Empresa';
 import { PuntoVenta } from '../../../../models/PuntoVenta';
 import { ID_PROCESO, TIPO_COMPROBANTE, ESTADO_VENTA, LISTA_PRECIO } from '../models/venta.constants';
 
-// Motivos fijos para una ND "X" (cargo interno, no fiscal). Hoy el cliente solo
-// usa "CARGO POR DEPÓSITO", pero se deja como array (a diferencia de los motivos
-// de la NC X sin productos, que viven en el catálogo de la API) para poder sumar más
-// opciones a futuro sin tocar la estructura del componente. Mientras haya una
-// sola opción, queda preseleccionada.
-const MOTIVOS_ND_X = ['CARGO POR DEPÓSITO'];
+// Motivos para una ND "X" (cargo interno, no fiscal, para acomodar la cuenta del
+// cliente; no se vincula a ninguna factura). Se deja como array (a diferencia de los
+// motivos de la NC X sin productos, que viven en el catálogo de la API) para poder
+// sumar más opciones a futuro sin tocar la estructura del componente.
+// "OTRO" habilita un detalle de texto obligatorio (ej. corrección de un error de
+// facturación) y se guarda en la observación como "OTRO: <detalle>".
+const MOTIVO_ND_X_OTRO = 'OTRO';
+const MOTIVOS_ND_X = ['CARGO POR DEPÓSITO', MOTIVO_ND_X_OTRO];
+// Tope del detalle de "OTRO". Conservador respecto de ventas.observacion (el
+// prefijo "OTRO: " también ocupa lugar).
+const DETALLE_MOTIVO_MAX = 150;
 
 // Nota de Débito "X": análoga a la Nota de Crédito "X" (nota-credito-x.component.ts)
 // pero invertida - en vez de generar saldo a favor, genera saldo deudor para el
@@ -81,7 +86,12 @@ export class NotaDebitoXComponent {
 
   // CARGO (motivo + total)
   motivos = MOTIVOS_ND_X;
+  detalleMotivoMax = DETALLE_MOTIVO_MAX;
   formCargo: FormGroup;
+
+  get esMotivoOtro(): boolean {
+    return this.formCargo?.get('motivo')?.value === MOTIVO_ND_X_OTRO;
+  }
 
   empresas: Empresa[] = [];
   // Punto de Venta: canal de venta interno (tabla puntos_venta), sin relación con
@@ -128,6 +138,7 @@ export class NotaDebitoXComponent {
     this.formCargo = new FormGroup({
       // Preseleccionado con el único motivo disponible (ver MOTIVOS_ND_X).
       motivo: new FormControl(MOTIVOS_ND_X[0]),
+      detalle: new FormControl(''),
       total: new FormControl(''),
     });
   }
@@ -156,7 +167,7 @@ export class NotaDebitoXComponent {
   private ReiniciarTodo(): void {
     this.clienteSeleccionado = undefined;
     this.formCliente.reset();
-    this.formCargo.reset({ motivo: MOTIVOS_ND_X[0], total: '' });
+    this.formCargo.reset({ motivo: MOTIVOS_ND_X[0], detalle: '', total: '' });
   }
 
   //#region CLIENTE
@@ -202,12 +213,18 @@ export class NotaDebitoXComponent {
       return;
     }
 
+    if (this.esMotivoOtro && !this.DetalleMotivo) {
+      this.formCargo.get('detalle')?.markAsTouched();
+      this.Notificaciones.Warn("Detallá el motivo de la nota de débito.");
+      return;
+    }
+
     if (this.total <= 0) {
       this.Notificaciones.Warn("No se permite realizar una nota de débito por $0.");
       return;
     }
 
-    const mensaje = `Se va a generar una deuda de $${this.formatoMoneda(this.total)} para ${this.clienteSeleccionado!.nombre} (${this.formCargo.get('motivo')?.value}). No se mueve stock. ¿Confirmar?`;
+    const mensaje = `Se va a generar una deuda de $${this.formatoMoneda(this.total)} para ${this.clienteSeleccionado!.nombre} (${this.MotivoFinal}). No se mueve stock. ¿Confirmar?`;
 
     this.confirmationService.confirm({
       key: 'confirmarND',
@@ -219,6 +236,16 @@ export class NotaDebitoXComponent {
       rejectButtonProps: { severity: 'secondary', outlined: true },
       accept: () => this.ConfirmarGuardado(),
     });
+  }
+
+  private get DetalleMotivo(): string {
+    return (this.formCargo.get('detalle')?.value ?? '').trim();
+  }
+
+  // Texto que se guarda en ventas.observacion y se muestra en la confirmación.
+  private get MotivoFinal(): string {
+    const motivo = this.formCargo.get('motivo')?.value;
+    return motivo === MOTIVO_ND_X_OTRO ? `${MOTIVO_ND_X_OTRO}: ${this.DetalleMotivo}` : motivo;
   }
 
   private ConfirmarGuardado(): void {
@@ -248,7 +275,7 @@ export class NotaDebitoXComponent {
     // comentario de diseño en el header del componente). El motivo elegido
     // queda como observación de la venta, igual que en NC X.
     nuevaVenta.productos = [];
-    nuevaVenta.observacion = this.formCargo.get('motivo')?.value;
+    nuevaVenta.observacion = this.MotivoFinal;
 
     // impaga=1: la ND X siempre viaja 100% sin pagar (pagos=[] más abajo), igual
     // que una venta financiada 100% a Cuenta Corriente (ver addmod-ventas,
