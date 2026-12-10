@@ -1498,8 +1498,12 @@ export class AddModVentasComponent {
 
     const condicion = this.clienteSeleccionado?.idCondicionIva ?? CONDICION_IVA.SIN_CLIENTE;
 
-    // esCotizacion:false → re-evalúa empresa+cliente sin heredar el proceso previo
-    this.PrepararFacturacionCliente(condicion, undefined, this.esEntregaSinCargo);
+    // El comprobante se re-evalúa para la empresa nueva RESPETANDO el proceso elegido (dic-2026): si está en
+    // Cotización/Entrega sin cargo, el comprobante sigue siendo Sin comprobante. Antes se forzaba
+    // esCotizacion=false y la empresa monotributista dejaba Factura C con el proceso en Cotización, lo que
+    // emitía una Factura C real guardada como Cotización (ventas 1644 y 2366). El proceso solo cambia en
+    // CambioTipoComprobante(), y este método no lo llama.
+    this.PrepararFacturacionCliente(condicion);
     this.ObtenerMetodosPago(idEmpresa);
     // Cálculo inmediato (estado actual mientras la HTTP resuelve);
     // PrepararFacturacionCliente recalcula de nuevo al terminar con el comprobante correcto
