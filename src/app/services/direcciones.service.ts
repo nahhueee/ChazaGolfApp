@@ -18,7 +18,7 @@ export class DireccionesService {
   ObtenerLocalidades(provincia:string, filtro:string): Observable<any> {
     return this.apiService.post(`direcciones/localidades`, {provincia, filtro})
   }
-  ObtenerCalles(localidad:number, filtro:string): Observable<any> {
+  ObtenerCalles(localidad:string, filtro:string): Observable<any> {
     return this.apiService.post(`direcciones/calles`, {localidad, filtro})
   }
 }

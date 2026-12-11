@@ -338,6 +338,13 @@ export class AddModClientesComponent {
       });
   }
 
+  //Ciudad y calle admiten texto libre (string) cuando no estan en el JSON; si se elige una sugerencia el valor es un objeto {id, nombre}.
+  //Provincia siempre viene del listado, pero al editar se carga como string.
+  private NombreDireccion(control: any): string {
+    const val = control?.value;
+    return (typeof val === 'string' ? val : val?.nombre ?? '').trim();
+  }
+
   FiltrarProvincias(event: any) {
     const query = event.query.toLowerCase();
     this.provinciasFiltrado = this.provincias.filter(p => {
@@ -349,12 +356,12 @@ export class AddModClientesComponent {
   FiltrarCiudades(event: any) {
     const query = event.query.toLowerCase();
 
-    if (query.length < 3 || !this.provinciaControl?.value?.nombre) {
+    if (query.length < 3 || !this.NombreDireccion(this.provinciaControl)) {
       this.ciudades = [];
       return;
     }
 
-    this.direccionesService.ObtenerLocalidades(this.provinciaControl.value.nombre, query)
+    this.direccionesService.ObtenerLocalidades(this.NombreDireccion(this.provinciaControl), query)
     .subscribe(response => {
       this.ciudades = response;
     });
@@ -363,12 +370,12 @@ export class AddModClientesComponent {
   FiltrarCalles(event: any) {
     const query = event.query.toLowerCase();
 
-    if (query.length < 3 || !this.ciudadControl?.value?.nombre) {
+    if (query.length < 3 || !this.NombreDireccion(this.ciudadControl)) {
       this.calles = [];
       return;
     }
 
-    this.direccionesService.ObtenerCalles(this.ciudadControl.value.nombre, query)
+    this.direccionesService.ObtenerCalles(this.NombreDireccion(this.ciudadControl), query)
     .subscribe(response => {
       this.calles = response;
     });
@@ -400,7 +407,7 @@ export class AddModClientesComponent {
 
     const v = (path: string, prop?: string) => {
       const val = this.formulario.get(path)?.value;
-      return prop ? (val?.[prop] ?? '') : (val ?? '');
+      return prop ? (typeof val === 'string' ? val.trim() : (val?.[prop] ?? '')) : (val ?? '');
     };
 
     const calle = v('calle', 'nombre');

@@ -100,6 +100,7 @@
                     emptyMessage="No se encontraron resultados"
                     (completeMethod)="FiltrarProvincias($event)"
                     optionLabel="nombre"
+                    [forceSelection]="true"
                 ></p-autocomplete>
                 <label>Provincia</label>
             </p-floatlabel>
@@ -109,8 +110,8 @@
                 <p-autocomplete
                     formControlName="ciudad"
                     [suggestions]="ciudades"
-                    placeholder="Buscar por nombre"
-                    emptyMessage="No se encontraron resultados"
+                    placeholder="Buscar o escribir a mano"
+                    emptyMessage="Sin resultados: podés escribirlo a mano"
                     (completeMethod)="FiltrarCiudades($event)"
                     optionLabel="nombre"
                 ></p-autocomplete>
@@ -122,8 +123,8 @@
                 <p-autocomplete
                     formControlName="calle"
                     [suggestions]="calles"
-                    placeholder="Buscar por nombre"
-                    emptyMessage="No se encontraron resultados"
+                    placeholder="Buscar o escribir a mano"
+                    emptyMessage="Sin resultados: podés escribirlo a mano"
                     (completeMethod)="FiltrarCalles($event)"
                     optionLabel="nombre"
                 ></p-autocomplete>
