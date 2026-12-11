@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { Button } from 'primeng/button';
 import { Dialog } from 'primeng/dialog';
 import { FORMS_IMPORTS } from '../../../../imports/forms.import';
@@ -32,13 +32,25 @@ import { LineasTalle } from '../../../../models/Producto';
   templateUrl: './add-ingreso.component.html',
   styleUrls: ['./add-ingreso.component.scss']
 })
-export class AddIngresoComponent implements OnInit {
+export class AddIngresoComponent implements OnInit, AfterViewChecked {
   @Input() visible = false;
   @Output() cerrar = new EventEmitter<boolean>();
 
   productos: ProductoOrden[] = [];
   idOrden:number = 0;
   lineasTalles: LineasTalle[] = [];
+
+  // Escaner de codigo de barras (el lector USB escribe como un teclado y termina con Enter)
+  @ViewChild('inputEscaner') inputEscaner?: ElementRef<HTMLInputElement>;
+  @ViewChild('tabla', { read: ElementRef }) tabla?: ElementRef<HTMLElement>;
+  escaner = new FormControl('');
+  totalEscaneado = 0;
+  filaResaltada: number | null = null;
+  feedback: { tipo: 'ok' | 'warn' | 'error' | ''; texto: string } = { tipo: '', texto: '' };
+  private mapaCodigos = new Map<string, { rowIndex: number; key: string }>();
+  private altoHeader = 0;
+  private audioCtx?: AudioContext;
+  private temporizadorResalte?: ReturnType<typeof setTimeout>;
 
   @Input()
   set _productosRecepcionar(value: OrdenIngreso | null | undefined) {
@@ -62,6 +74,7 @@ export class AddIngresoComponent implements OnInit {
       });
     });
     this.inicializarForm();
+    this.armarMapaCodigos();
 
   }
   talles = TALLES_ESTANDAR;
@@ -216,6 +229,132 @@ export class AddIngresoComponent implements OnInit {
         control.setValue(valor);
       }
     });
+  }
+
+  //#region ESCANER DE CODIGO DE BARRAS
+  // codigo de barras -> fila del producto y talle (t1..t10) dentro de esta recepcion.
+  // codigosBarra ya viene en la orden (misma data que usan las etiquetas); posicion es 1..10.
+  private armarMapaCodigos() {
+    this.mapaCodigos.clear();
+    this.totalEscaneado = 0;
+    this.feedback = { tipo: '', texto: '' };
+
+    this.productos.forEach((prod, rowIndex) => {
+      ((prod.codigosBarra as any[]) ?? []).forEach(item => {
+        if (item?.codigo_barra) {
+          this.mapaCodigos.set(String(item.codigo_barra).trim(), { rowIndex, key: `t${item.posicion}` });
+        }
+      });
+    });
+  }
+
+  EnfocarEscaner() {
+    setTimeout(() => this.inputEscaner?.nativeElement.focus(), 0);
+  }
+
+  // Si llega tecleo suelto (ej. el lector dispara despues de tocar un boton) y el foco no esta
+  // en un campo editable, lo mandamos al escaner para no perder el primer caracter del codigo.
+  @HostListener('document:keydown', ['$event'])
+  CapturarTecleo(e: KeyboardEvent) {
+    if (!this.visible) return;
+
+    const destino = e.target as HTMLElement | null;
+    const tag = destino?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || destino?.isContentEditable) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || e.key.length !== 1) return;
+    if (document.querySelector('.p-confirmdialog')) return; // confirmacion de guardado abierta
+
+    this.inputEscaner?.nativeElement.focus();
+  }
+
+  Escanear(event?: Event) {
+    event?.preventDefault();
+
+    const codigo = (this.escaner.value ?? '').toString().trim();
+    this.escaner.setValue('');
+    if (!codigo) return;
+
+    const destino = this.mapaCodigos.get(codigo);
+    if (!destino) {
+      this.MostrarEscaneo('error', `El código ${codigo} no corresponde a esta orden o ya no tiene pendiente`);
+      return;
+    }
+
+    const prod = this.productos[destino.rowIndex];
+    const idxTalle = parseInt(destino.key.replace('t', ''), 10) - 1;
+    const talle = this.ObtenerTallesDeLinea(prod.idLineaTalle)[idxTalle] ?? destino.key;
+    const nombre = `${prod.nomProducto} ${prod.color} · ${talle}`;
+    const pendiente = (prod as any)[destino.key] ?? 0;
+
+    if (prod.noRecepcionar) {
+      this.MostrarEscaneo('warn', `${nombre}: está marcado como "No recepcionar"`);
+      this.ResaltarFila(destino.rowIndex);
+      return;
+    }
+
+    if (pendiente <= 0) {
+      this.MostrarEscaneo('warn', `${nombre}: no tiene pendiente en esta orden`);
+      this.ResaltarFila(destino.rowIndex);
+      return;
+    }
+
+    const control = this.getControl(destino.rowIndex, idxTalle);
+    const actual = control.value || 0;
+
+    // Mismo tope que onBlur: no se recepciona mas de lo pendiente
+    if (actual >= pendiente) {
+      this.MostrarEscaneo('warn', `${nombre}: ya se recepcionó todo lo pendiente (${pendiente})`);
+      this.ResaltarFila(destino.rowIndex);
+      return;
+    }
+
+    control.setValue(actual + 1);
+    control.markAsDirty();
+    this.totalEscaneado++;
+    this.MostrarEscaneo('ok', `${nombre} (${actual + 1}/${pendiente})`);
+    this.ResaltarFila(destino.rowIndex);
+  }
+
+  private MostrarEscaneo(tipo: 'ok' | 'warn' | 'error', texto: string) {
+    this.feedback = { tipo, texto };
+    this.Beep(tipo === 'ok');
+  }
+
+  // Resalta la fila escaneada un instante y la trae a la vista (queda debajo del header fijo
+  // gracias al scroll-margin-top del css).
+  private ResaltarFila(rowIndex: number) {
+    this.filaResaltada = rowIndex;
+    document.getElementById('fila-prod-' + rowIndex)?.scrollIntoView({ block: 'nearest' });
+
+    clearTimeout(this.temporizadorResalte);
+    this.temporizadorResalte = setTimeout(() => (this.filaResaltada = null), 800);
+  }
+
+  // Beep corto: agudo si se sumo, grave si hay algo que revisar. Sin archivos de audio.
+  private Beep(ok: boolean) {
+    try {
+      this.audioCtx = this.audioCtx ?? new AudioContext();
+      const osc = this.audioCtx.createOscillator();
+      const ganancia = this.audioCtx.createGain();
+      osc.type = ok ? 'sine' : 'square';
+      osc.frequency.value = ok ? 880 : 220;
+      ganancia.gain.value = 0.08;
+      osc.connect(ganancia);
+      ganancia.connect(this.audioCtx.destination);
+      osc.start();
+      osc.stop(this.audioCtx.currentTime + (ok ? 0.08 : 0.25));
+    } catch { /* sin audio: no pasa nada */ }
+  }
+  //#endregion
+
+  // Mide el alto del header de la tabla para que el subheader de talles se pegue justo debajo
+  ngAfterViewChecked() {
+    const thead = this.tabla?.nativeElement.querySelector('thead') as HTMLElement | null;
+    const alto = thead?.offsetHeight ?? 0;
+    if (alto && alto !== this.altoHeader) {
+      this.altoHeader = alto;
+      this.tabla!.nativeElement.style.setProperty('--alto-header', alto + 'px');
+    }
   }
 
   Guardar() {

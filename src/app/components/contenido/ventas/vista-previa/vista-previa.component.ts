@@ -150,6 +150,12 @@ export class VistaPreviaComponent implements OnInit {
       .includes(this.venta.idProceso as any);
   }
 
+  // La Nota de Empaque sí lleva Empresa/Tipo Comprobante (nov-2026): se cargan al armarla para controlarlos
+  // antes de aprobar. Presupuesto y Pedido siguen sin ellos.
+  get esNotaEmpaque(): boolean {
+    return this.venta.idProceso === ID_PROCESO.NOTA_EMPAQUE;
+  }
+
   CalcularTotalGeneral() {
     const procesarItems = (items: any[]) => {
       return items?.reduce((acc, item) => {

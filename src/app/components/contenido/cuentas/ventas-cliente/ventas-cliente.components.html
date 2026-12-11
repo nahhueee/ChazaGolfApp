@@ -17,7 +17,7 @@
         <p-tabs [(value)]="tabActiva">
             <p-tablist>
                 <p-tab value="cuenta">Cuenta corriente</p-tab>
-                <p-tab value="entregas">Entregas sin cargo</p-tab>
+                <p-tab value="entregas">Entregas sin cargo y obsequios</p-tab>
             </p-tablist>
         </p-tabs>
 
@@ -115,7 +115,7 @@
     } @else {
     <!-- Solapa informativa: las entregas sin cargo no tienen Debe/Haber ni mueven el saldo de la cuenta. -->
     <div class="entregas">
-        <p class="aviso-entregas"><i class="pi pi-info-circle"></i> Mercadería entregada sin cargo. No afecta el saldo de la cuenta corriente.</p>
+        <p class="aviso-entregas"><i class="pi pi-info-circle"></i> Mercadería entregada sin cargo u obsequiada. No afecta el saldo de la cuenta corriente.</p>
 
         <form [formGroup]="filtrosEntregas" class="filtros-entregas">
             <p-floatlabel variant="on">
@@ -149,6 +149,7 @@
                 <tr>
                     <th>Fecha</th>
                     <th>Nro</th>
+                    <th>Tipo</th>
                     <th>Motivo</th>
                     <th>Total</th>
                     <th>Devuelto</th>
@@ -160,7 +161,8 @@
                 <tr>
                     <td>{{ entrega.fecha | date:'dd-MM-yyyy HH:mm' }}</td>
                     <td>{{ entrega.nroProceso }}</td>
-                    <td>{{ MotivoTexto(entrega.motivoEntrega) }}</td>
+                    <td><span class="tag-tipo" [class.tag-obsequio]="EsObsequio(entrega)">{{ EsObsequio(entrega) ? 'Obsequio' : 'Entrega sin cargo' }}</span></td>
+                    <td>{{ EsObsequio(entrega) ? '—' : MotivoTexto(entrega.motivoEntrega) }}</td>
                     <td>${{ entrega.total | decimalFormat }}</td>
                     <td>${{ entrega.devuelto | decimalFormat }}</td>
                     <td>${{ entrega.neto | decimalFormat }}</td>
@@ -175,7 +177,7 @@
                 </tr>
             </ng-template>
             <ng-template #emptymessage>
-                <tr><td colspan="7">Este cliente no tiene entregas sin cargo en el período.</td></tr>
+                <tr><td colspan="8">Este cliente no tiene entregas sin cargo ni obsequios en el período.</td></tr>
             </ng-template>
         </p-table>
     </div>

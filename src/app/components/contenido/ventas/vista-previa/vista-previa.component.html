@@ -170,6 +170,20 @@
                                 <span>Observaciones</span>
                             </div>
                         </div>
+                        @if(esNotaEmpaque){
+                            <div class="enLinea">
+                                <div class="recuadro">
+                                    <p>{{venta.empresa || '-'}}</p>
+                                    <p-divider />
+                                    <span>Empresa</span>
+                                </div>
+                                <div class="recuadro">
+                                    <p>{{venta.tipoComprobante || '-'}}</p>
+                                    <p-divider />
+                                    <span>Tipo Comprobante</span>
+                                </div>
+                            </div>
+                        }
                     }@else{
                         <div class="enLinea">
                             <div class="recuadro">

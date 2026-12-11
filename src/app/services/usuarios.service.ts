@@ -68,6 +68,14 @@ export class UsuariosService {
     return cargo === 'ADMINISTRADOR' || cargo === 'ENCARGADO';
   }
 
+  // Gate de UI de la Factura "sin productos o servicios" (2-dic-2026): permiso POR USUARIO
+  // (usuarios.permiteFacturaSinProductos, en principio OMAR y GABRIELA), no por cargo. Se
+  // guarda en la sesión al loguear: si se cambia el permiso hay que volver a iniciar sesión
+  // para ver el check. El backend lo valida leyendo la base (ValidarPermisoSinProductos).
+  PuedeFacturarSinProductos(): boolean {
+    return this.GetSesion()?.data?.permiteFacturaSinProductos === true;
+  }
+
   //#region OBTENER
   Login(usuario:string, pass:string): Observable<any> {
     return this.apiService.post('usuarios/login', { usuario, pass })
@@ -86,6 +94,11 @@ export class UsuariosService {
 
   SelectorUsuarios(): Observable<any> {
     return this.apiService.get('usuarios/selector')
+  }
+
+  // Usuarios que pueden figurar como aprobadores de una NE (sin "admin"; ver AprobadoresSelector).
+  SelectorAprobadores(): Observable<any> {
+    return this.apiService.get('usuarios/selector-aprobadores')
   }
 
   SelectorCargos(): Observable<any> {

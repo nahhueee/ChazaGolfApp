@@ -166,6 +166,11 @@ export class FacturaService {
           esNota = true;
           datosFactura.comprobanteRelacionado = `Entrega sin cargo Nro ${venta.nroRelacionado}`;
         }
+        // Devolución de obsequio: sin letra Z (es del Obsequio, comprobante 99 = X); asocia el obsequio que revierte.
+        if (venta.idProceso == ID_PROCESO.DEVOLUCION_OBSEQUIO) {
+          esNota = true;
+          datosFactura.comprobanteRelacionado = `Obsequio Nro ${venta.nroRelacionado}`;
+        }
       }
       
       //Obtenemos datos grabados para la facturacion
@@ -274,8 +279,12 @@ export class FacturaService {
         comprobante.subTotal = comprobante.ocultarDescuento ? subtotalSinComprobante : subtotalBruto;
         comprobante.neto = subtotalSinComprobante;
         comprobante.totalIva = 0;
-        comprobante.totalFinal = subtotalSinComprobante;
-        comprobante.totalAPagar = subtotalSinComprobante + comprobante.redondeo;
+        // Cotización de cierre de una NE con adelantos (oct-2026, F3): la línea negativa ya se separó de
+        // los ítems, así que el adelanto se resta acá - si no, Total General / Total A Pagar mostraban el
+        // valor de la entrega aunque ya estuviera cubierto (adelanto por el total => $0 a pagar).
+        const totalSinAdelanto = Math.max(0, subtotalSinComprobante - adelantoMostrar);
+        comprobante.totalFinal = totalSinAdelanto;
+        comprobante.totalAPagar = totalSinAdelanto + comprobante.redondeo;
       }
 
       

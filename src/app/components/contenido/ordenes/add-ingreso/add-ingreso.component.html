@@ -1,6 +1,6 @@
 <p-confirmdialog key="confirmarDialog"/>
 
-<p-dialog [modal]="true" [(visible)]="visible" [style]="{ width: '90vw' }" [maximizable]="true" (onHide)="Cerrar()">
+<p-dialog [modal]="true" [(visible)]="visible" [style]="{ width: '90vw' }" [maximizable]="true" (onShow)="EnfocarEscaner()" (onHide)="Cerrar()">
    <ng-template #header>
         <div class="modal-header">
             <i class="pi pi-file-import"></i>
@@ -9,7 +9,18 @@
     </ng-template>
 
     <div class="contenido">
-      <p-table [value]="productos || []" dataKey="codProducto" rowGroupMode="subheader" groupRowsBy="idLineaTalle">
+      <!-- Lector de codigo de barras: cada lectura suma 1 al talle correspondiente -->
+      <div class="escaner">
+        <p-floatlabel variant="on" class="escaner-campo">
+          <input #inputEscaner pInputText type="text" autocomplete="off" [formControl]="escaner" (keydown.enter)="Escanear($event)"/>
+          <label>Escanear código de barras</label>
+        </p-floatlabel>
+        <span class="escaner-contador"><i class="pi pi-barcode"></i> Escaneados: <strong>{{ totalEscaneado }}</strong> u.</span>
+        <span class="escaner-feedback" [ngClass]="feedback.tipo" [title]="feedback.texto" role="status">{{ feedback.texto }}</span>
+      </div>
+
+      <p-table #tabla [value]="productos || []" dataKey="codProducto" rowGroupMode="subheader" groupRowsBy="idLineaTalle"
+               [scrollable]="true" scrollHeight="calc(100vh - 380px)">
         <ng-template pTemplate="header">
           <tr>
             <th>Código</th>
@@ -39,7 +50,7 @@
         <ng-template pTemplate="body" let-prod let-ri="rowIndex">
 
           <!-- FILA DISPLAY -->
-          <tr class="fila" [class.deshabilitar]="prod.noRecepcionar">
+          <tr class="fila" [id]="'fila-prod-' + ri" [class.deshabilitar]="prod.noRecepcionar" [class.escaneada]="ri === filaResaltada">
             <td>{{ prod.codProducto }}</td>
             <td>{{ prod.nomProducto }}</td>
             <td>
@@ -59,7 +70,7 @@
           </tr>
 
           <!-- FILA INPUT -->
-          <tr class="fila-input" [class.deshabilitar-inputs]="prod.noRecepcionar">
+          <tr class="fila-input" [class.deshabilitar-inputs]="prod.noRecepcionar" [class.escaneada]="ri === filaResaltada">
             <td></td>
             <td></td>
             <td class="label-recepcion">
@@ -72,6 +83,7 @@
                     [formControl]="getControl(ri, i)"
                     (blur)="onBlur(ri, i)"
                     (focus)="selectAll($event)"
+                    (keydown.enter)="EnfocarEscaner()"
                     class="input-talle"
                     [class.input-error]="getControl(ri, i).invalid && getControl(ri, i).touched" 
                     min="0"

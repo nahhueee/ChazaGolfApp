@@ -91,8 +91,58 @@
 // que addmod-ventas/vista-previa.
 .grupo-linea-talle{
   td{
-    background-color: color-mix(in srgb, var(--surface-card) 30%, transparent);
+    // Se pega debajo del header de la tabla mientras se scrollea su grupo; fondo opaco para que
+    // no se vea el contenido que pasa por detras. Los subheaders de los grupos siguientes
+    // lo tapan solos al llegar arriba (todos tienen el mismo top).
+    position: sticky;
+    top: var(--alto-header, 41px);
+    z-index: 1;
+    background-color: var(--p-datatable-header-cell-background, var(--surface-card));
     border-top: 1px solid var(--surface-border);
     border-bottom: 1px solid var(--surface-border);
+  }
+}
+
+// Para que scrollIntoView no deje la fila tapada por el header y el subheader fijos
+.fila, .fila-input{
+  scroll-margin-top: calc(var(--alto-header, 41px) + 48px);
+}
+
+// Resalte breve de la fila recien escaneada
+tr.escaneada td{
+  background-color: color-mix(in srgb, var(--p-primary-color) 22%, transparent);
+}
+
+.escaner{
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: nowrap;
+  margin-bottom: 8px;
+
+  // El campo no se estira: ancho fijo para que el contador quede al lado, en una sola fila
+  .escaner-campo{
+    flex: 0 0 280px;
+    width: 280px;
+    margin-bottom: 0;
+  }
+  .escaner-campo input{
+    width: 100%;
+  }
+  .escaner-contador{
+    white-space: nowrap;
+    color: var(--text-color-secondary);
+  }
+  .escaner-feedback{
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+
+    &.ok{ color: var(--p-primary-color); }
+    &.warn{ color: var(--orange-400); }
+    &.error{ color: var(--error-text); }
   }
 }

@@ -9,6 +9,13 @@ export class OrdenIngreso{
   usuario: string = "";
   productos: ProductoOrden[] = [];
   estado: string = "";
+  // Resumen que calcula el back para el listado
+  articulo?: string;
+  cantArticulos?: number;
+  cantItems?: number;
+  unidadesPedidas?: number;
+  unidadesRecibidas?: number;
+  unidadesPendientes?: number;
   alta: Date = new Date();
   recepcionesRevertir:any[]=[];
   

@@ -24,9 +24,14 @@
                              edición (modificando): cambiar el tipo pisaría venta.idProceso al guardar pero
                              el nroProceso quedaría con el número del tipo original y chocaría contra
                              UNIQUE(idProceso, nroProceso). Bug real en producción, ago-2026. -->
+                        @if(!esEntregaSinCargo){
                         <p-selectbutton class="selector-proceso" [options]="procesosSeleccionables" formControlName="proceso" optionLabel="descripcion"
                             [allowEmpty]="false"
                             [disabled]="modificando || (productosFactura.length > 0 && ProcesoControl.descripcion == 'PRESUPUESTO') || (ProcesoControl?.id == 7 && tipoRelacionado == 'PEDIDO')" (onChange)="SetearTitulo(); CargarAdelantosDisponibles()" />
+                        } @else {
+                            <!-- Entrega sin cargo (dic-2026): el proceso lo fija la pregunta de más abajo -->
+                            <span class="tag-entrega-sin-cargo">{{ esObsequio ? 'Obsequio' : 'Entrega sin cargo' }}</span>
+                        }
                         <!-- Fecha -->
                         <p-floatlabel variant="in" class="campo-fecha">
                             <p-datepicker formControlName="fecha" showIcon iconDisplay="input" />
@@ -40,7 +45,7 @@
                             <label>Punto de Venta</label>
                         </p-floatlabel>
 
-                        @if(esEntregaSinCargo){
+                        @if(esEntregaSinCargo && !esObsequio){
                             <!-- Motivo de la entrega sin cargo (obligatorio), al lado del Punto de Venta -->
                             <p-floatlabel variant="in" style="flex: 1;">
                                 <p-select [options]="motivosEntrega" formControlName="motivoEntrega" optionValue="valor" optionLabel="etiqueta" [style]="{width: '100%'}" />
@@ -61,7 +66,7 @@
                         <!-- Observaciones -->
                         <p-floatlabel variant="in" style="width: 100%;">
                             <textarea pTextarea formControlName="observacion" rows="2" autoResize="true" style="width: 100%;"></textarea>
-                            <label>Observaciones</label>
+                            <label>Observaciones{{ esObsequio ? ' *' : '' }}</label>
                         </p-floatlabel>
                     }
                 </div>
@@ -162,6 +167,26 @@
             </div>
         </form>
     </div>
+
+    <!-- Entrega sin cargo (dic-2026): pregunta obligatoria para clientes Embajador / Acuerdo -->
+    @if(mostrarPreguntaEntregaSinCargo){
+        <div class="pregunta-entrega-sin-cargo" [class.sin-responder]="preguntaEntregaSinResponder && respuestaEntregaSinCargo === null">
+            <div class="pregunta-texto">
+                <strong>¿Es una entrega sin cargo?</strong>
+                <span>Es obligatorio responder antes de guardar o facturar.</span>
+            </div>
+            <p-selectbutton
+                [options]="opcionesEntregaSinCargo"
+                [ngModel]="respuestaEntregaSinCargo"
+                optionLabel="etiqueta"
+                optionValue="valor"
+                [allowEmpty]="true"
+                (onChange)="ResponderEntregaSinCargo($event.value)" />
+            @if(respuestaEntregaSinCargo === 'SI'){
+                <span class="pregunta-aviso">No genera deuda ni cobro; descuenta stock.</span>
+            }
+        </div>
+    }
 
     <!-- Adelanto: Factura fiscal sin productos o servicios (importe libre + motivo) -->
     @if(puedeAdelantoSinProductos || adelantoSinProductos){
@@ -752,7 +777,7 @@
             <h3>Adelantos facturados</h3>
 
             <p-table [value]="adelantosDisponibles" [(selection)]="adelantosSeleccionados" dataKey="idFactura"
-                     (selectionChange)="RecalcularResumenAdelantos()" [tableStyle]="{'min-width': '40rem'}">
+                     (selectionChange)="RecalcularResumenAdelantos(); AlCambiarAdelantosNE($event)" [tableStyle]="{'min-width': '40rem'}">
                 <ng-template pTemplate="header">
                     <tr>
                         <th style="width: 3rem"></th>
@@ -828,7 +853,7 @@
 
                         <!-- Tipo Comprobante -->
                         <p-floatlabel variant="in">
-                            <p-select [options]="comprobantes" formControlName="tComprobante" optionValue="id" optionLabel="descripcion" [disabled]="soloLecturaPorEdicion || aplicaAdelantos" (onChange)="CambioTipoComprobante()" />
+                            <p-select [options]="comprobantes" formControlName="tComprobante" optionValue="id" optionLabel="descripcion" [disabled]="soloLecturaPorEdicion || aplicaAdelantos || esEntregaSinCargo" (onChange)="CambioTipoComprobante()" />
                             <label>Tipo Comprobante</label>
                         </p-floatlabel>
                     </div>
@@ -862,6 +887,21 @@
                          "código promocional" (eso solo aplica al facturar). El tipo
                          descuento queda fijo en "normal" (ver AplicarValoresDefaultNuevaVenta/
                          puntos de relación en el .ts) sin selector acá. -->
+                    @if(esNotaEmpaque){
+                        <!-- Nota de Empaque (nov-2026): datos con los que se va a facturar. Se controlan acá y en
+                             la impresión antes de aprobar la nota. Con adelantos vinculados son los del adelanto. -->
+                        <div class="horizontal">
+                            <p-floatlabel variant="in">
+                                <p-select [options]="empresas" formControlName="empresa" optionValue="id" optionLabel="razonSocial" [disabled]="adelantosFuerzanDatosNota" (onChange)="CambioEmpresa()" />
+                                <label>Empresa *</label>
+                            </p-floatlabel>
+
+                            <p-floatlabel variant="in">
+                                <p-select [options]="comprobantes" formControlName="tComprobante" optionValue="id" optionLabel="descripcion" [disabled]="adelantosFuerzanDatosNota" (onChange)="CambioTipoComprobante()" />
+                                <label>Tipo Comprobante *</label>
+                            </p-floatlabel>
+                        </div>
+                    }
                     <div class="horizontal">
                         <p-inputgroup>
                             <p-floatlabel variant="in">
@@ -1058,7 +1098,7 @@
         ver AbrirModalFacturar/GuardarFacturar en el .ts), Guardar quedaba bloqueado pero Facturar
         seguía habilitado, permitiendo reintentar facturar una venta que ya puede tener un CAE real
         emitido en ARCA. -->
-        <p-button [label]="esEntregaSinCargo ? 'Confirmar entrega' : 'Facturar'" icon="pi pi-dollar" raised (onClick)="ConfirmarFacturacion()" [disabled]="venta.factura || (venta.estado == 'Finalizada' || venta.estado == 'Facturada' || venta.estado == 'Facturado')" />
+        <p-button [label]="esObsequio ? 'Confirmar obsequio' : (esEntregaSinCargo ? 'Confirmar entrega' : 'Facturar')" icon="pi pi-dollar" raised (onClick)="ConfirmarFacturacion()" [disabled]="venta.factura || (venta.estado == 'Finalizada' || venta.estado == 'Facturada' || venta.estado == 'Facturado')" />
     }
 </div>
 

@@ -1,5 +1,6 @@
 import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { ConfirmationService } from 'primeng/api';
+import { ColorPickerModule } from 'primeng/colorpicker';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
@@ -24,6 +25,7 @@ import { NotificacionesService } from '../../../../../services/notificaciones.se
     DialogModule,
     TooltipModule,
     ConfirmDialogModule,
+    ColorPickerModule,
   ],
   providers: [ConfirmationService],
   templateUrl: './abm-catalogo.component.html',
@@ -99,10 +101,22 @@ export class AbmCatalogoComponent implements OnChanges {
     return original !== actual ? campo.avisoCambioEnUso.replace('{n}', String(this.editando.enUso)) : null;
   }
 
+  // El picker trabaja con el hexa sin '#'; el formulario guarda siempre '#RRGGBB'.
+  ColorSinNumeral(key: string): string {
+    return String(this.form[key] ?? '').trim().replace(/^#/, '');
+  }
+
+  CambioColor(key: string, valor: string | null): void {
+    if (!valor) return;
+    this.form[key] = '#' + String(valor).replace(/^#/, '').toUpperCase();
+  }
+
   FormValido(): boolean {
-    return this.config.campos
-      .filter(c => c.requerido)
-      .every(c => String(this.form[c.key] ?? '').trim() !== '');
+    return this.config.campos.every(c => {
+      const valor = String(this.form[c.key] ?? '').trim();
+      if (c.tipo === 'color') return /^#?[0-9a-f]{6}$/i.test(valor); // el backend también lo valida
+      return !c.requerido || valor !== '';
+    });
   }
 
   Guardar(): void {

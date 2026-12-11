@@ -78,8 +78,8 @@ export class VentasService {
   ObtenerQR(idventa:number): Observable<any>{
     return this.apiService.get(`ventas/obtenerQR/${idventa}`)
   }
-  AprobarVenta(idVenta:number): Observable<any>{
-    return this.apiService.put(`ventas/aprobar`, {idVenta})
+  AprobarVenta(idVenta:number, idUsuarioAprobador:number): Observable<any>{
+    return this.apiService.put(`ventas/aprobar`, {idVenta, idUsuarioAprobador})
   }
   DarBajaVenta(idVenta:number, motivo:string): Observable<any>{
     return this.apiService.put(`ventas/dar-baja`, {idVenta, motivo})

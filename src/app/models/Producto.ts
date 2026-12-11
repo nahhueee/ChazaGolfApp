@@ -156,6 +156,7 @@ export class Material {
     id?:number;
     descripcion?:string;
     colores?:Color[] = []
+    fechaBaja?:string | null; // dado de baja en Administración > Catálogos
 
     constructor(data?: any) {
         if (data) {
@@ -169,6 +170,7 @@ export class Color {
     descripcion?:string;
     hexa?:string;
     seleccionado?:boolean;
+    fechaBaja?:string | null; // dado de baja en Administración > Catálogos
 
     constructor(data?: any) {
         if (data) {

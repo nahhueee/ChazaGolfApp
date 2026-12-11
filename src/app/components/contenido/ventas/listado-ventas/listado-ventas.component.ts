@@ -15,6 +15,7 @@ import { FiltroVenta } from '../../../../models/filtros/FiltroVenta';
 import { VistaPreviaComponent } from '../vista-previa/vista-previa.component';
 import { FORMS_IMPORTS } from '../../../../imports/forms.import';
 import { ProcesoVenta } from '../../../../models/ProcesoVenta';
+import { UsuariosService } from '../../../../services/usuarios.service';
 import { MiscService } from '../../../../services/misc.service';
 import { FormControl, FormGroup } from '@angular/forms';
 import { DatePicker } from 'primeng/datepicker';
@@ -75,6 +76,8 @@ export class ListadoVentasComponent implements OnDestroy {
   loading: boolean = false;
   filtroActual!: FiltroVenta;
   tipo: 'factura' | 'pre' = 'factura';
+  modoObsequio = false;
+  get tipoRuta(): string {return this.modoObsequio ? 'obsequio' : this.tipo;}
   tipoNota: 'Crédito' | 'Débito' = 'Crédito';
   // Elegido en el popover #tipoNC (ver ElegirTipoNotaCredito) - viaja como
   // Input a app-notas-venta para preseleccionar el selector Fiscal/Interna.
@@ -102,6 +105,13 @@ export class ListadoVentasComponent implements OnDestroy {
   bajaVisible: boolean = false;
   ventaBaja: number = 0;
   motivoBaja: string = '';
+
+  // Aprobar NE: diálogo con el selector de quién aprueba.
+  aprobarVisible: boolean = false;
+  aprobando: boolean = false;
+  ventaAprobar?: Venta;
+  idAprobador: number | null = null;
+  aprobadores: { id: number, usuario: string, nombre: string }[] = [];
 
   filtros:FormGroup;
   clientes:Cliente[]=[];
@@ -137,7 +147,8 @@ export class ListadoVentasComponent implements OnDestroy {
     private confirmationService: ConfirmationService,
     private Notificaciones: NotificacionesService,
     private filesService:FilesService,
-    private pendientesService:NotasEmpaquePendientesService
+    private pendientesService:NotasEmpaquePendientesService,
+    private usuariosService:UsuariosService
   ){
     this.filtros = new FormGroup({
       proceso: new FormControl(),
@@ -168,7 +179,12 @@ export class ListadoVentasComponent implements OnDestroy {
         this.ignorarProximaEmisionDeParametros = false;
         return;
       }
-      this.tipo = params['tipo'] ?? 'factura';
+      // Obsequio (dic-2026): la ruta usa tipo=obsequio, pero el listado se comporta como Facturación (columna de
+      // comprobante, sin acciones de pre-facturación). El tipo de ruta solo decide los procesos, el filtro del
+      // backend, las claves de filtros guardados y la ruta de alta/edición (tipoRuta).
+      const tipoRuta = params['tipo'] ?? 'factura';
+      this.modoObsequio = tipoRuta === 'obsequio';
+      this.tipo = this.modoObsequio ? 'factura' : tipoRuta;
 
       // Acceso rápido por URL (oct-2026), ej. el badge del menú: /ventas?tipo=pre&idProceso=7&estado=Pendiente
       // deja filtradas las Notas de Empaque pendientes de control. Solo aplica a Pre-Facturación.
@@ -231,7 +247,7 @@ export class ListadoVentasComponent implements OnDestroy {
   }
 
   ObtenerProcesosVenta(alCargar?: () => void){
-    this.miscService.ObtenerProcesosVenta(this.tipo)
+    this.miscService.ObtenerProcesosVenta(this.tipoRuta)
       .subscribe(response => {
         this.procesos = response;
         alCargar?.();
@@ -267,7 +283,7 @@ export class ListadoVentasComponent implements OnDestroy {
         pagina: pageIndex + 1,
         tamanioPagina: pageSize,
         busqueda: busqueda,
-        tipo: this.tipo,
+        tipo: this.tipoRuta,
         idProceso: this.filtros.value.proceso?.id ?? 0,
         nroProceso: this.NroProcesoNumerico,
         estado: this.filtros.value.estado || '',
@@ -360,8 +376,9 @@ export class ListadoVentasComponent implements OnDestroy {
     descarga$.subscribe(blob => this.GuardarExcel(blob, esPre ? 'PreFacturacion' : 'Ventas'));
   }
 
-  // Facturación: entregas sin cargo (ESC) y sus devoluciones, neteadas. Mismos filtros de la
-  // pantalla que Exportar (rango de fechas obligatorio + cliente); sin filtro por motivo.
+  // Facturación: entregas sin cargo (ESC) y sus devoluciones, neteadas; en modo Obsequio, obsequios y
+  // sus reversiones (F4). Mismos filtros de la pantalla que Exportar (rango de fechas obligatorio +
+  // cliente); sin filtro por motivo.
   ExportarEntregasSinCargo(){
     const fechas = this.filtros.get('fechas')?.value;
     const fechasCompletas = !!fechas && fechas.length === 2 && !!fechas[0] && !!fechas[1];
@@ -371,13 +388,13 @@ export class ListadoVentasComponent implements OnDestroy {
     }
 
     const filtro = new FiltroVenta({
-      tipo: this.tipo,
+      tipo: this.tipoRuta,
       fechas: fechas,
       cliente: this.filtros.value.cliente?.id ?? 0
     });
 
     this.filesService.DescargarEntregasSinCargoExcel(filtro)
-      .subscribe(blob => this.GuardarExcel(blob, 'EntregasSinCargo'));
+      .subscribe(blob => this.GuardarExcel(blob, this.modoObsequio ? 'Obsequios' : 'EntregasSinCargo'));
   }
 
   private GuardarExcel(blob: Blob, prefijo: string){
@@ -399,7 +416,7 @@ export class ListadoVentasComponent implements OnDestroy {
   Editar(id:number){
     this.router.navigate(
       ['/ventas/administrar', id],
-      { queryParams: { tipo: this.tipo} }
+      { queryParams: { tipo: this.tipoRuta} }
     );
   }
 
@@ -506,33 +523,31 @@ export class ListadoVentasComponent implements OnDestroy {
     this.router.navigate(['/ventas/administrar/0'], { queryParams: { tipo: 'pre', pedido: venta.id } });
   }
 
-  Aprobar(venta:Venta){
-    this.confirmationService.confirm({
-        key: 'cerrarDialog',
-        message: '¿Estas seguro de pasar a estado APROBADA la nota de empaque Nro ' + venta.nroProceso + "?",
-        header: 'Confirmación',
-        closable: true,
-        closeOnEscape: true,
-        icon: 'pi pi-exclamation-triangle',
-        rejectButtonProps: {
-            label: 'Cancelar',
-            severity: 'secondary',
-            outlined: true,
+  // Aprobar (nov-2026): se elige quién aprueba. En la fábrica las máquinas se comparten (cada una
+  // queda logueada con su usuario pero la usa cualquiera), así que el aprobador no sale de la
+  // sesión. Sin preselección a propósito: tiene que elegirlo cada vez.
+  AbrirAprobar(venta:Venta){
+    this.ventaAprobar = venta;
+    this.idAprobador = null;
+    this.aprobarVisible = true;
+    this.usuariosService.SelectorAprobadores().subscribe(response => this.aprobadores = response ?? []);
+  }
+
+  ConfirmarAprobar(){
+    if (!this.ventaAprobar?.id || this.idAprobador == null) return;
+    this.aprobando = true;
+    this.ventasService.AprobarVenta(this.ventaAprobar.id, this.idAprobador)
+      .subscribe({
+        next: (response) => {
+          this.aprobando = false;
+          if(response=='OK'){
+            this.Notificaciones.Success("Nota de empaque aprobada correctamente.");
+            this.aprobarVisible = false;
+            this.pendientesService.Actualizar();
+            this.Buscar();
+          }
         },
-        acceptButtonProps: {
-            label: 'Aceptar',
-        },
-        accept: () => {
-          this.ventasService.AprobarVenta(venta.id!)
-          .subscribe(response => {
-            if(response=='OK'){
-              this.Notificaciones.Success("Nota de empaque aprobada correctamente.");
-              this.pendientesService.Actualizar();
-              this.Buscar();
-            }
-          });
-        },
-        reject: () => {},
+        error: () => { this.aprobando = false; }
       });
   }
 
@@ -629,9 +644,11 @@ export class ListadoVentasComponent implements OnDestroy {
     });
   }
 
-  // true cuando el proceso elegido en los filtros es Entrega sin cargo (habilita "Con saldo por devolver").
+  // true cuando el proceso elegido en los filtros es Entrega sin cargo, o Obsequio en su pantalla
+  // (habilita "Con saldo por devolver"; el backend elige el par de procesos según `tipo`).
   get EsFiltroEntregaSinCargo(): boolean {
-    return this.tipo === 'factura' && this.filtros.value.proceso?.id === ID_PROCESO.ENTREGA_SIN_CARGO;
+    const idEmision = this.modoObsequio ? ID_PROCESO.OBSEQUIO : ID_PROCESO.ENTREGA_SIN_CARGO;
+    return this.tipo === 'factura' && this.filtros.value.proceso?.id === idEmision;
   }
 
   //#region FILTROS (nov-2026)
@@ -720,7 +737,7 @@ export class ListadoVentasComponent implements OnDestroy {
   }
 
   private get ClaveFiltros(): string {
-    return 'listado-ventas.filtros.' + this.tipo;
+    return 'listado-ventas.filtros.' + this.tipoRuta;
   }
 
   private GuardarFiltros() {
@@ -858,13 +875,13 @@ export class ListadoVentasComponent implements OnDestroy {
 
   private PuedeEditarFila(venta: Venta): boolean {
     return !(venta.proceso === 'NOTA DE CREDITO' || venta.proceso === 'NOTA DE DEBITO'
-      || venta.idProceso == 8 || venta.idProceso == 9 || !this.PuedeEditar(venta));
+      || venta.idProceso == 8 || venta.idProceso == 9 || venta.idProceso == 10 || venta.idProceso == 11 || !this.PuedeEditar(venta));
   }
 
   private PuedeEmitirNota(venta: Venta): boolean {
     return (venta.estado == 'Finalizada' || venta.estado == 'Facturada')
       && venta.proceso != 'NOTA DE CREDITO' && venta.proceso != 'NOTA DE DEBITO'
-      && venta.idProceso != 8 && venta.idProceso != 9;
+      && venta.idProceso != 8 && venta.idProceso != 9 && venta.idProceso != 10 && venta.idProceso != 11;
   }
 
   // Imprimir queda siempre visible (es lo más usado); Editar y Dar de baja van al menú (dos clics).
@@ -879,6 +896,11 @@ export class ListadoVentasComponent implements OnDestroy {
     }
     if (this.tipo === 'factura' && venta.idProceso == 8 && venta.estado == 'Finalizada') {
       items.push({ label: 'Devolver entrega', icon: 'pi pi-replay', disabled: this.TieneNotaInterna(venta),
+        command: () => this.EmitirDevolucionEntrega(venta) });
+    }
+    // Reversión del obsequio (dic-2026): mismo diálogo que la devolución de entrega, contra un obsequio Finalizado.
+    if (venta.idProceso == 10 && venta.estado == 'Finalizada') {
+      items.push({ label: 'Revertir obsequio', icon: 'pi pi-replay', disabled: this.TieneNotaInterna(venta),
         command: () => this.EmitirDevolucionEntrega(venta) });
     }
     if (this.tipo !== 'factura' && this.PuedeDarseDeBaja(venta)) {

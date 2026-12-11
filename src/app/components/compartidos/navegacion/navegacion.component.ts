@@ -148,6 +148,14 @@ export class NavegacionComponent implements OnDestroy {
               }
             ]
           },
+          {
+            // Obsequio (dic-2026): salida de mercadería sin cargo a cualquier cliente, proceso aparte de la ESC.
+            label: 'Obsequio',
+            items: [
+              { label: 'Nuevo', icon: 'pi pi-plus', routerLink: ['/ventas/administrar', 0], queryParams: { tipo: 'obsequio' } },
+              { label: 'Listado', icon: 'pi pi-list', routerLink: ['/ventas'], queryParams: { tipo: 'obsequio' } }
+            ]
+          },
         ]
       },
       {

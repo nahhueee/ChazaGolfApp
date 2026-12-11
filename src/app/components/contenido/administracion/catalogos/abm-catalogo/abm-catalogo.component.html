@@ -28,7 +28,14 @@
     <ng-template #body let-fila>
         <tr [class.fila-baja]="fila.fechaBaja">
             @for (campo of config.campos; track campo.key) {
-                <td>{{ fila[campo.key] }}</td>
+                @if (campo.tipo === 'color') {
+                    <td>
+                        <span class="muestra-color" [style.background]="fila[campo.key] || 'transparent'"></span>
+                        {{ fila[campo.key] }}
+                    </td>
+                } @else {
+                    <td>{{ fila[campo.key] }}</td>
+                }
             }
             @if (config.mostrarEnUso) {
                 <td class="centro">{{ fila.enUso }}</td>
@@ -62,6 +69,13 @@
     <div class="form-dialog">
         @for (campo of config.campos; track campo.key) {
             <div class="campo">
+                @if (campo.tipo === 'color') {
+                    <label class="etiqueta-color">{{ campo.label }}@if (campo.requerido) {<span> *</span>}</label>
+                    <div class="color-editor">
+                        <p-colorpicker format="hex" appendTo="body" [ngModel]="ColorSinNumeral(campo.key)" (ngModelChange)="CambioColor(campo.key, $event)"/>
+                        <input pInputText type="text" [(ngModel)]="form[campo.key]" maxlength="7" placeholder="#RRGGBB" class="mayusculas" autocomplete="off"/>
+                    </div>
+                } @else {
                 <p-floatlabel variant="in">
                     @if (campo.tipo === 'numero') {
                         <input pInputText type="number" min="0" step="1" [(ngModel)]="form[campo.key]" [readOnly]="CampoBloqueado(campo.key)" autocomplete="off"/>
@@ -70,6 +84,7 @@
                     }
                     <label>{{ campo.label }}@if (campo.requerido) {<span> *</span>}</label>
                 </p-floatlabel>
+                }
 
                 @if (CampoBloqueado(campo.key)) {
                     <small class="aviso">Ya se usó en {{ editando?.enUso }} comprobante(s): no se puede renombrar porque los comprobantes guardan este texto. Si ya no corresponde, dalo de baja y creá uno nuevo.</small>

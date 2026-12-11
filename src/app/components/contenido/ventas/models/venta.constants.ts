@@ -65,6 +65,8 @@ export type CondicionIva = ValueOf<typeof CONDICION_IVA>;
 export const CATEGORIA_CLIENTE = {
   MINORISTA: 1,
   MAYORISTA: 2,
+  EMBAJADOR: 3,
+  ACUERDO: 4, // "ACUERDO / PREMIOS"
 } as const;
 
 export type CategoriaCliente = ValueOf<typeof CATEGORIA_CLIENTE>;
@@ -93,6 +95,8 @@ export const ID_PROCESO = {
   NOTA_EMPAQUE: 7,
   ENTREGA_SIN_CARGO: 8,
   DEVOLUCION_ENTREGA: 9,
+  OBSEQUIO: 10,
+  DEVOLUCION_OBSEQUIO: 11,
 } as const;
 
 export type IdProceso = ValueOf<typeof ID_PROCESO>;
@@ -110,6 +114,13 @@ export const MOTIVO_ENTREGA_SIN_CARGO = {
 export type MotivoEntregaSinCargo = ValueOf<typeof MOTIVO_ENTREGA_SIN_CARGO>;
 
 /**
+ * Categorías de cliente (ids de `categorias_cliente`, son datos: deben coincidir con la base y con
+ * CATEGORIA_CLIENTE del back, ventaEstados.ts) a las que se les puede emitir una Entrega sin cargo (dic-2026,
+ * ver HANDOFF-obsequio-y-restriccion-esc.md). 12 PRESENTES y 15 REGALO / SPONSOR quedan afuera a propósito.
+ */
+export const CATEGORIAS_CON_ENTREGA_SIN_CARGO: readonly number[] = [CATEGORIA_CLIENTE.EMBAJADOR, CATEGORIA_CLIENTE.ACUERDO];
+
+/**
  * Título que sale en el comprobante IMPRESO para la Entrega sin cargo y su Devolución (decisión D9):
  * en pantallas y base el concepto se llama "Entrega sin cargo", pero en papel conserva el nombre
  * del cliente. Se mapea por idProceso acá y NO desde procesos_venta.descripcion, así la UI y el
@@ -118,6 +129,8 @@ export type MotivoEntregaSinCargo = ValueOf<typeof MOTIVO_ENTREGA_SIN_CARGO>;
 export const TITULO_COMPROBANTE_IMPRESO: Partial<Record<IdProceso, string>> = {
   [ID_PROCESO.ENTREGA_SIN_CARGO]:  'COTIZACIÓN Z',
   [ID_PROCESO.DEVOLUCION_ENTREGA]: 'ANULACIÓN Z',
+  [ID_PROCESO.OBSEQUIO]:            'OBSEQUIO',
+  [ID_PROCESO.DEVOLUCION_OBSEQUIO]: 'DEVOLUCIÓN DE OBSEQUIO',
 };
 
 export function tituloComprobanteImpreso(idProceso?: number, descripcion?: string): string | undefined {

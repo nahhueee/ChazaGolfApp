@@ -287,6 +287,7 @@ import { TallesProducto } from "./Producto";
   // Fila de la solapa "Entregas sin cargo" de la cuenta corriente (informativa, no mueve el saldo).
   export interface EntregaSinCargoCuenta{
     id: number;
+    idProceso: number;
     nroProceso: number;
     fecha: Date;
     motivoEntrega: string | null;
