@@ -67,6 +67,27 @@ const CATALOGOS: CatalogoConfig[] = [
     mostrarEnUso: true,
     etiquetaEnUso: 'Productos',
   },
+  {
+    clave: 'colores',
+    titulo: 'Color',
+    subtitulo: 'Colores de los productos. El id del color forma parte del código de barras: nunca se borra ni se reasigna.',
+    campos: [
+      { key: 'descripcion', label: 'Descripción', tipo: 'texto', requerido: true, maxLength: 50 },
+      { key: 'hexa', label: 'Color', tipo: 'color', requerido: true },
+    ],
+    mostrarEnUso: true,
+    etiquetaEnUso: 'Productos',
+  },
+  {
+    clave: 'materiales',
+    titulo: 'Material',
+    subtitulo: 'Materiales que se asignan a los productos.',
+    campos: [
+      { key: 'descripcion', label: 'Descripción', tipo: 'texto', requerido: true, maxLength: 50 },
+    ],
+    mostrarEnUso: true,
+    etiquetaEnUso: 'Productos',
+  },
 ];
 
 // Pantalla "Administración > Catálogos". Solo ADMINISTRADOR (la card está oculta para el resto y acá se

@@ -117,7 +117,7 @@
                     }
                 </p-floatlabel>
                 <p-floatlabel variant="in">
-                    <p-select [options]="materiales" formControlName="material" optionLabel="descripcion" optionValue="id"/>
+                    <p-select [options]="opcionesMateriales" formControlName="material" optionLabel="descripcion" optionValue="id"/>
                     <label>Material</label>
                 </p-floatlabel>
             </div>
@@ -163,7 +163,7 @@
 
             <p-listbox
                 [formControl]="coloresSeleccionados"
-                [options]="coloresMaterial"
+                [options]="opcionesColores"
                 [multiple]="true"
                 [checkbox]="true"
                 [filter]="true"

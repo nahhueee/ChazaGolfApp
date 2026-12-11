@@ -76,6 +76,11 @@ export class AddmodProductosComponent {
   opcionesTipos: TipoProducto[] = [];
   opcionesSubtipos: SubtipoProducto[] = [];
   opcionesGeneros: Genero[] = [];
+  // Material: se ofrecen los activos + el que ya tiene el formulario. Color: los activos + los que el producto ya tiene
+  // guardados (él y sus relacionados). Si un color dado de baja desaparece de la lista, el formulario lo toma como
+  // "desmarcado" y al guardar eliminaría el producto relacionado de ese color.
+  opcionesMateriales: Material[] = [];
+  opcionesColores: Color[] = [];
   materiales: Material[] = [];
   coloresMaterial: Color[] = [];
   previousValue: any[] = [];
@@ -193,7 +198,8 @@ export class AddmodProductosComponent {
     this.miscService.ObtenerMateriales()
     .subscribe(response => {
       this.materiales = response;
-      this.formulario.get('material')?.setValue(this.materiales[0].id);
+      this.formulario.get('material')?.setValue((this.materiales.find(m => !m.fechaBaja) ?? this.materiales[0]).id);
+      this.ActualizarOpciones();
       this.MaterialChange();
     });
 
@@ -223,6 +229,7 @@ export class AddmodProductosComponent {
     this.miscService.ObtenerColores()
     .subscribe(response => {
       this.coloresMaterial = response;
+      this.ActualizarOpciones();
     });
 
     this.miscService.ObtenerTalles()
@@ -283,6 +290,10 @@ export class AddmodProductosComponent {
     this.opcionesTipos = this.OpcionesActivas(this.tiposProducto, 'producto');
     this.opcionesSubtipos = this.OpcionesActivas(this.subtiposProducto, 'tipo');
     this.opcionesGeneros = this.OpcionesActivas(this.generos, 'genero');
+
+    const materialActual = this.formulario.get('material')?.value; // acá el control guarda el id
+    this.opcionesMateriales = this.materiales.filter(m => !m.fechaBaja || m.id === materialActual);
+    this.opcionesColores = this.coloresMaterial.filter(c => !c.fechaBaja || this.coloresExistentes.includes(c.id!));
   }
 
   ObtenerProducto(idProducto){
@@ -297,6 +308,7 @@ export class AddmodProductosComponent {
       this.formulario.get('genero')?.setValue(this.generos.find(t=> t.id == this.producto.genero?.id) ?? new Genero());
       this.ActualizarOpciones(); //Ahora que el formulario tiene el valor del producto, se conserva aunque esté dado de baja
       this.formulario.get('material')?.setValue(this.producto.material?.id);
+      this.ActualizarOpciones(); //Ahora el material del producto también se conserva aunque esté dado de baja
       this.MaterialChange();
       this.formulario.get('moldeleria')?.setValue(this.producto.moldeleria);
       this.formulario.get('topeDescuento')?.setValue(this.producto.topeDescuento?.toString().replace('.', ','));
@@ -326,6 +338,7 @@ export class AddmodProductosComponent {
 
       this.coloresSeleccionados.setValue(seleccionados);
       this.previousValue = [...(this.coloresSeleccionados.value || [])];
+      this.ActualizarOpciones(); //Los colores guardados del producto se siguen ofreciendo aunque estén dados de baja
 
       // this.coloresMaterial.forEach(c => {
       //   c.seleccionado = this.coloresExistentes.includes(c.id!);
