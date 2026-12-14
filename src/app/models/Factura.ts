@@ -327,5 +327,7 @@ import { TallesProducto } from "./Producto";
   estado: string = "";
   referencia: string = "";
   observaciones: string = "";
+  // Importe de una ESC / Obsequio (+) o de su devolución (-). Informativo: no entra en debe/haber/saldo.
+  sinCargo: number = 0;
 }
   

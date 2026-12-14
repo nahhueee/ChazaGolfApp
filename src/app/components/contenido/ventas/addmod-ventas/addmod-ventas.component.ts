@@ -3089,15 +3089,12 @@ export class AddModVentasComponent {
     this.CalcularTotalGeneral();
   }
 
-  // Reglas de la ESC que se pueden chequear en pantalla antes de guardar/facturar (D3 y D8).
+  // Reglas de la ESC que se pueden chequear en pantalla antes de guardar/facturar. La Nota de Empaque es opcional
+  // (dic-2026): ESC y Obsequio se pueden emitir directo; si se relaciona una NE, el backend valida cliente e ítems.
   private ValidarEntregaSinCargo(): boolean {
     const nombre = this.esObsequio ? 'Un obsequio' : 'Una entrega sin cargo';
     if (!this.clienteSeleccionado) {
       this.Notificaciones.Warn(`${nombre} necesita un cliente.`);
-      return false;
-    }
-    if (this.tipoRelacionado !== TIPO_RELACIONADO.NOTA_EMPAQUE || !this.nroRelacionado) {
-      this.Notificaciones.Warn(`${nombre} se emite a partir de una nota de empaque aprobada. Seleccionala en Relacionados.`);
       return false;
     }
     if (this.esObsequio) {

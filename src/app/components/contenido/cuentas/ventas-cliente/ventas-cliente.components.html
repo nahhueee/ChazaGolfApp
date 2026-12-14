@@ -72,6 +72,7 @@
                     <th>Referencia</th>
                     <th>Debe</th>
                     <th>Haber</th>
+                    <th>Sin cargo</th>
                     <th>Saldo</th>
                     <th>Estado</th>
                     <th>Acciones</th>
@@ -86,6 +87,7 @@
                     <td>{{ venta.referencia }}</td>
                     <td>${{ venta.debe || 0 | decimalFormat }}</td>
                     <td>${{ venta.haber | decimalFormat}}</td>
+                    <td>{{ venta.sinCargo ? '$' : '' }}{{ venta.sinCargo ? (venta.sinCargo | decimalFormat) : '' }}</td>
                     <td>${{ venta.saldo | decimalFormat}}</td>
                     <td>
                         @if(venta.estado != ''){

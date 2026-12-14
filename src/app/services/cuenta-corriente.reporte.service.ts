@@ -62,6 +62,7 @@ export class CuentaCorrienteReporteService {
                 m.comprobante,
                 formatMoney(m.debe),
                 formatMoney(m.haber),
+                m.sinCargo ? formatMoney(m.sinCargo) : '',
                 formatMoney(m.saldo),
                 m.estado || ''
             ]));
@@ -133,7 +134,7 @@ export class CuentaCorrienteReporteService {
                     {
                         table: {
                             headerRows: 1,
-                            widths: ['auto','auto','auto','*','auto','auto','auto','auto'],
+                            widths: ['auto','auto','auto','*','auto','auto','auto','auto','auto'],
                             body: [
                                 [
                                     'Proceso',
@@ -142,6 +143,7 @@ export class CuentaCorrienteReporteService {
                                     'Comprobante',
                                     'Debe',
                                     'Haber',
+                                    'Sin cargo',
                                     'Saldo',
                                     'Estado'
                                 ],

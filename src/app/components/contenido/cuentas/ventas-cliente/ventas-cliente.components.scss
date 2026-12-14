@@ -129,5 +129,9 @@
     }
 }
 
-.tag-tipo { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 1rem; font-size: 0.8rem; white-space: nowrap; background: var(--p-surface-100); }
+.tag-tipo { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 1rem; font-size: 0.8rem; white-space: nowrap; background: var(--p-surface-100); color: var(--p-surface-800); }
 .tag-obsequio { background: var(--p-primary-100); color: var(--p-primary-700); }
+
+// Modo oscuro: el fondo claro con el texto heredado (blanco) hacía invisible el chip.
+:host-context(.dark-mode) .tag-tipo { background: var(--p-surface-700); color: var(--p-surface-0); }
+:host-context(.dark-mode) .tag-obsequio { background: color-mix(in srgb, var(--p-primary-color) 25%, transparent); color: var(--p-primary-color); }

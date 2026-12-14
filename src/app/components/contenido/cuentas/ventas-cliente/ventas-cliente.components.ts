@@ -104,7 +104,8 @@ export class VentasClienteComponent {
   ]
 
   procesos = [
-    "COTIZACION", "FACTURA", "NOTA DE CREDITO", "RECIBO"
+    "COTIZACION", "FACTURA", "NOTA DE CREDITO", "RECIBO",
+    "ENTREGA SIN CARGO", "DEVOLUCION DE ENTREGA", "OBSEQUIO", "DEVOLUCION DE OBSEQUIO"
   ]
 
   constructor(
@@ -370,12 +371,13 @@ export class VentasClienteComponent {
     });
   }
 
-  GetSeverity(estado: string): 'info' | 'warn' | 'success' {
+  GetSeverity(estado: string): 'info' | 'warn' | 'success' | 'secondary' {
     const value = estado.toLowerCase();
 
     if (value === 'pagada') {return 'info';}
     if (value === 'con deuda') {return 'warn';}
     if (value === 'a favor') {return 'success';}
+    if (value === 'sin cargo') {return 'secondary';}
 
     return 'info';
   }
