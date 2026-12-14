@@ -1920,7 +1920,11 @@ export class AddModVentasComponent {
     // soloLecturaPorEdicion (ver su getter), así que sin este chequeo el descuento heredado
     // quedaba editable de nuevo al reabrir un Pedido/Nota de Empaque ya guardado.
     const itemsVentaActual = [...(this.venta.productos ?? []), ...(this.venta.servicios ?? [])];
-    const hayDescuentoPorItemVenta = this.HayDescuentoPorItemPactado(itemsVentaActual);
+    // Descuento global y por ítem son excluyentes. Si la venta tiene descuento de cabecera (> 0), los
+    // importeDescuento por ítem son ese global repartido (ver aplicarDescuentoAItems), no un descuento
+    // pactado por ítem: reconstruirlos como descuentoManual bloqueaba el global y la columna Desc. %
+    // a la vez al reabrir (dic-2026).
+    const hayDescuentoPorItemVenta = (this.venta.descuento ?? 0) <= 0 && this.HayDescuentoPorItemPactado(itemsVentaActual);
 
     if (this.nroRelacionado && ((this.venta.descuento ?? 0) > 0 || hayDescuentoPorItemVenta)) {
       this.formFacturacion.get('descuento')?.disable();
