@@ -1949,11 +1949,15 @@ export class AddModVentasComponent {
     if(this.tipoRelacionado == TIPO_RELACIONADO.NOTA_EMPAQUE)
       this.formGenerales.get('nroNota')?.setValue(this.nroRelacionado);
 
-    // NE armada desde un Pedido (nov-2026): sigue siendo copia fiel al reabrirla. Se asigna siempre (no solo
+    // NE armada desde un Pedido: el cliente sigue atado al Pedido, pero los ítems se pueden editar (dic-2026):
+    // el backend deja registrado en qué difiere del Pedido (modificadaRespectoOrigen). Se asigna siempre (no solo
     // en true) para no arrastrar el bloqueo de un documento anterior al reutilizar la pantalla.
     const esNotaDesdePedido = this.venta.idProceso === ID_PROCESO.NOTA_EMPAQUE && this.tipoRelacionado === TIPO_RELACIONADO.PEDIDO;
-    this.itemsBloqueadosPorRelacion = esNotaDesdePedido;
+    this.itemsBloqueadosPorRelacion = false;
     this.clienteBloqueadoPorRelacion = esNotaDesdePedido;
+    if (this.venta.modificadaRespectoOrigen) {
+      this.Notificaciones.Warn(`Esta nota de empaque fue modificada respecto de ${esNotaDesdePedido ? 'el pedido' : 'su documento de origen'} Nro ${this.venta.nroRelacionado}.`);
+    }
 
     this.formGenerales.get('cliente')?.setValue(this.venta.cliente);
 
@@ -2319,10 +2323,10 @@ export class AddModVentasComponent {
           // ambos mecanismos hace que la próxima detección de cambios pise el .disable().
           this.clienteBloqueadoPorRelacion = true;
           if (this.ProcesoControl.id === ID_PROCESO.NOTA_EMPAQUE) {
-            // Nota de Empaque armada desde un Pedido (nov-2026): copia fiel, igual que la Factura lo es de la
-            // NE. Para cambiar algo se corrige el Pedido o se da de baja la NE (el Pedido vuelve a Aprobado).
-            this.itemsBloqueadosPorRelacion = true;
-            this.Notificaciones.Info("Se armará la nota de empaque a partir del pedido Nro: " + venta.nroProceso + ". Los ítems no se pueden modificar.");
+            // Nota de Empaque armada desde un Pedido: los ítems se pueden editar (dic-2026); el backend registra
+            // en qué difiere del Pedido. El cliente sigue bloqueado.
+            this.itemsBloqueadosPorRelacion = false;
+            this.Notificaciones.Info("Se armará la nota de empaque a partir del pedido Nro: " + venta.nroProceso + ". Si modificás los ítems, la nota quedará marcada como distinta del pedido.");
           } else {
             this.Notificaciones.Info("Se facturará el pedido Nro: " + venta.nroProceso);
           }

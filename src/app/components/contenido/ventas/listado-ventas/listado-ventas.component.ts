@@ -23,6 +23,7 @@ import { Cliente } from '../../../../models/Cliente';
 import { ClientesService } from '../../../../services/clientes.service';
 import { ComprobanteService } from '../../../../services/comprobante.service';
 import { DocumentoComercialService } from '../../../../services/documento-comercial.service';
+import { EncabezadoDiferenciasOrigen, LineasDiferenciasOrigen, ParsearDiferenciasOrigen } from '../../../../services/helpers/diferencias-origen.helper';
 import { SplitButtonModule } from 'primeng/splitbutton';
 import { Popover, PopoverModule } from 'primeng/popover';
 import { FacturaService } from '../../../../services/factura.service';
@@ -578,6 +579,18 @@ export class ListadoVentasComponent implements OnDestroy {
     if (venta.usuarioModificacion)
       lineas.push(`Última modificación: ${venta.usuarioModificacion} el ${formato(venta.fechaModificacion)}`);
     return lineas.join('\n');
+  }
+
+  // Tooltip del tag "Modificada" (NE editada respecto de su Pedido/Presupuesto, dic-2026). Tope de
+  // lineas para que no se desborde con una NE muy cambiada; el detalle completo va en el PDF.
+  TooltipDiferencias(venta: Venta): string {
+    const d = ParsearDiferenciasOrigen(venta);
+    if (!d) return '';
+    const MAX = 8;
+    const lineas = LineasDiferenciasOrigen(d);
+    const visibles = lineas.slice(0, MAX);
+    if (lineas.length > MAX) visibles.push(`...y ${lineas.length - MAX} más (ver el PDF de la nota)`);
+    return [EncabezadoDiferenciasOrigen(d), ...visibles].join('\n');
   }
 
   AbrirDarBaja(venta: Venta) {

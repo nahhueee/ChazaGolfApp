@@ -23,6 +23,9 @@ import { TallesProducto } from "./Producto";
     fechaAprobacion?:Date;
     usuarioModificacion?:string;
     fechaModificacion?:Date;
+    // NE que viene de Pedido/Presupuesto y fue editada: la calcula el backend en cada guardado.
+    modificadaRespectoOrigen?:boolean;
+    diferenciasOrigen?:string;
     cliente?:Cliente;
     // idCliente?:number;
     // cliente?:string;

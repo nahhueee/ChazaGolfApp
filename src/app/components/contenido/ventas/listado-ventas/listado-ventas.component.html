@@ -205,6 +205,9 @@
                     }
                     <td>
                         <p-tag [value]="venta.estado" [severity]="GetSeverity(venta.estado)" [pTooltip]="TooltipAuditoria(venta)" tooltipPosition="bottom" />
+                        @if(venta.modificadaRespectoOrigen){
+                            <p-tag styleClass="ml-1" severity="warn" value="Modificada" [pTooltip]="TooltipDiferencias(venta)" tooltipPosition="bottom" />
+                        }
                         @if(venta.idProceso == 10 || venta.idProceso == 11){
                             <p-tag styleClass="ml-1" severity="secondary" [value]="venta.idProceso == 11 ? 'Reversión de obsequio' : 'Obsequio'"
                             pTooltip="Obsequio: descuenta stock, no genera deuda ni toca la cuenta corriente." tooltipPosition="bottom" />

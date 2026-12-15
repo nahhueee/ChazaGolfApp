@@ -9,6 +9,7 @@ import { firstValueFrom } from 'rxjs';
 import { Venta } from '../models/Factura';
 import { ObjComprobante } from '../models/ObjComprobant';
 import { LineasTalle } from '../models/Producto';
+import { EncabezadoDiferenciasOrigen, LineasDiferenciasOrigen, ParsearDiferenciasOrigen } from './helpers/diferencias-origen.helper';
 import { ID_PROCESO, IdProceso, SIGLA_DOCUMENTO_COMERCIAL } from '../components/contenido/ventas/models/venta.constants';
 import {
   ProcesarItemsConDescuento,
@@ -102,7 +103,7 @@ export class DocumentoComercialService {
       const comprobante = this.GenerarDatosComunes(venta, lineasTalle);
       const sigla = SIGLA_DOCUMENTO_COMERCIAL[venta.idProceso as IdProceso] ?? '';
 
-      return this.ArmarDocumentoA4(comprobante, venta, empresa, sigla);
+      return this.ArmarDocumentoA4(comprobante, venta, empresa, sigla, lineasTalle);
     }
 
     // Genera los datos comunes del documento y la estructura de la tabla - mismo
@@ -260,7 +261,7 @@ export class DocumentoComercialService {
       };
     }
 
-    private ArmarDocumentoA4(comprobante: ObjComprobante, venta: Venta, empresa: any, sigla: string) {
+    private ArmarDocumentoA4(comprobante: ObjComprobante, venta: Venta, empresa: any, sigla: string, lineasTalle: LineasTalle[] = []) {
       const cliente = venta.cliente;
       const direccionCliente = cliente?.direcciones?.[0]?.resumen || '-';
 
@@ -386,6 +387,30 @@ export class DocumentoComercialService {
             },
             margin: [0, 0, 0, 10]
           } : [],
+
+          //Nota de Empaque editada respecto de su Pedido/Presupuesto (dic-2026): recuadro con las diferencias
+          (() => {
+            const dif = ParsearDiferenciasOrigen(venta);
+            if (!dif) return [];
+            return {
+              table: {
+                widths: ['*'],
+                body: [[{
+                  stack: [
+                    { text: EncabezadoDiferenciasOrigen(dif).toUpperCase(), bold: true, style: 'condicion' },
+                    ...LineasDiferenciasOrigen(dif, lineasTalle).map(l => ({ text: l, style: 'condicion' })),
+                  ]
+                }]]
+              },
+              layout: {
+                hLineWidth: function () { return 0.5; },
+                vLineWidth: function () { return 0.5; },
+                hLineColor: function () { return '#aaa'; },
+                vLineColor: function () { return '#aaa'; }
+              },
+              margin: [0, 0, 0, 10]
+            };
+          })(),
 
           //Tabla de productos con desglose de talles (mismo layout que comprobante.service.ts)
           { text: `Detalle Productos`, style: 'recargaDescuento', alignment: 'left', bold: true },
